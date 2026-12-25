@@ -11,10 +11,7 @@ import {
   ExternalLink,
   Search,
   Edit3,
-  X,
   TrendingUp,
-  Zap,
-  Sparkles,
   Boxes,
   ArrowLeft,
   RefreshCw,
@@ -34,7 +31,6 @@ export const CustomerMyAdsView: React.FC = () => {
     setEditingListing,
     toggleProductSold,
     updateProductStatusAction,
-    boostProduct,
     setStockControlProduct,
   } = useApp();
 
@@ -49,10 +45,9 @@ export const CustomerMyAdsView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'active' | 'sold'>('active');
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [boostingAd, setBoostingAd] = useState<Product | null>(null);
   const [nowMs] = useState(() => Date.now());
 
-  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || 'farmer-1';
+  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || '';
 
   // Filter ads owned by user
   const allUserAds = products.filter(
@@ -365,18 +360,6 @@ export const CustomerMyAdsView: React.FC = () => {
                         <span>Stock ({ad.availableQuantity})</span>
                       </button>
 
-                      {/* Boost Ad button */}
-                      {!isSold && (
-                        <button
-                          onClick={() => setBoostingAd(ad)}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold transition flex items-center gap-1 shadow-2xs"
-                          title="Sell faster with Featured/Urgent boost"
-                        >
-                          <Zap className="w-3.5 h-3.5 fill-white" />
-                          <span>Boost Ad</span>
-                        </button>
-                      )}
-
                       {/* Mark Sold / Active toggle */}
                       <button
                         onClick={() => toggleProductSold(ad.id)}
@@ -403,108 +386,6 @@ export const CustomerMyAdsView: React.FC = () => {
         )}
       </div>
 
-      {/* Boost Ad Modal */}
-      {boostingAd && (
-        <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-4 animate-fade-in" onClick={() => setBoostingAd(null)}>
-          <div className="w-full max-w-sm bg-white dark:bg-[#1E2420] rounded-3xl p-5 border border-zinc-200 dark:border-zinc-700 shadow-2xl space-y-4 animate-scale-up" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 rounded-xl">
-                  <Zap className="w-4 h-4 fill-amber-500" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-zinc-900 dark:text-white">Boost Your Advertisement</h3>
-                  <p className="text-[11px] text-zinc-500">Sell up to 5x faster on HALDHAR</p>
-                </div>
-              </div>
-              <button onClick={() => setBoostingAd(null)} className="p-1.5 text-zinc-400 hover:text-zinc-600 rounded-lg">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Ad Preview */}
-            <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 flex items-center gap-3">
-              <img
-                src={boostingAd.image || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=200'}
-                alt={boostingAd.name}
-                className="w-12 h-12 rounded-xl object-cover shrink-0"
-              />
-              <div className="min-w-0">
-                <h4 className="font-bold text-xs text-zinc-900 dark:text-white truncate">{boostingAd.name}</h4>
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{boostingAd.availableQuantity} {boostingAd.unit}</span>
-              </div>
-            </div>
-
-            {/* Plans List */}
-            <div className="space-y-2">
-              <div
-                onClick={() => {
-                  boostProduct(boostingAd.id, 'featured');
-                  setBoostingAd(null);
-                }}
-                className="p-3 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-500 cursor-pointer transition flex items-center justify-between"
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-zinc-900 dark:text-white">
-                    <span className="text-amber-500">⚡</span>
-                    <span>Feature on Top (7 Days)</span>
-                  </div>
-                  <p className="text-[10px] text-zinc-500">Shows gold FEATURED badge at top of search</p>
-                </div>
-                <span className="font-black text-xs text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/60 px-2.5 py-1 rounded-xl">
-                  ₹99
-                </span>
-              </div>
-
-              <div
-                onClick={() => {
-                  boostProduct(boostingAd.id, 'urgent');
-                  setBoostingAd(null);
-                }}
-                className="p-3 rounded-2xl border border-red-200 dark:border-red-800/60 bg-red-50/40 dark:bg-red-950/20 hover:border-red-500 cursor-pointer transition flex items-center justify-between"
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-zinc-900 dark:text-white">
-                    <span className="text-red-500">🔥</span>
-                    <span>Urgent Seller Badge</span>
-                  </div>
-                  <p className="text-[10px] text-zinc-500">Attracts instant buyers looking for ready stock</p>
-                </div>
-                <span className="font-black text-xs text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-900/60 px-2.5 py-1 rounded-xl">
-                  ₹149
-                </span>
-              </div>
-
-              <div
-                onClick={() => {
-                  boostProduct(boostingAd.id, 'combo');
-                  setBoostingAd(null);
-                }}
-                className="p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 hover:border-emerald-600 cursor-pointer transition flex items-center justify-between shadow-2xs"
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-zinc-900 dark:text-white">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Super Seller Combo</span>
-                    <span className="text-[9px] bg-emerald-600 text-white px-1.5 py-0.2 rounded font-bold">BEST</span>
-                  </div>
-                  <p className="text-[10px] text-zinc-500">Top Rank + Featured Badge + 500 WhatsApp SMS</p>
-                </div>
-                <span className="font-black text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/60 px-2.5 py-1 rounded-xl">
-                  ₹199
-                </span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setBoostingAd(null)}
-              className="w-full py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 font-bold text-xs text-zinc-500 hover:bg-zinc-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

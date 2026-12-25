@@ -92,7 +92,7 @@ export class ProductController {
           const farmName = sanitizeText(req.body.farmName || `${user.name}'s Produce`);
           Database.run(
             `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, 'verified', 5.0, 0, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, 'pending', 5.0, 0, ?, ?)`,
             [
               farmerId,
               user.id,

@@ -366,6 +366,7 @@ async function runSecurityMatrix() {
     console.log('\n--- 9. Payment Verification Wildcard & BOLA Protection ---');
     const gpayWildcardRes = await request('/payments/gpay/verify', {
       method: 'POST',
+      token: tokenCustA,
       body: { orderId: '%' },
     });
     const orderAAfterWildcard = Database.get<any>('SELECT payment_status FROM orders WHERE id = ?', [orderA_id]);
@@ -376,6 +377,7 @@ async function runSecurityMatrix() {
 
     const gpayMissingRes = await request('/payments/gpay/verify', {
       method: 'POST',
+      token: tokenCustA,
       body: { orderId: `nonexistent-order-${seedTime}` },
     });
     assert('GPay verify rejects nonexistent orderId with 404', gpayMissingRes.status === 404);

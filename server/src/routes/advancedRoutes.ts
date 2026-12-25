@@ -31,8 +31,4 @@ router.patch('/procurements/:id/status', AdvancedController.updateProcurementSta
 router.post('/procurements/:id/skip', AdvancedController.skipNextDelivery);
 router.post('/procurements/:id/execute', AdvancedController.executeProcurement);
 
-// Farmer Subscription Tiers
-router.get('/subscriptions/:farmerId', AdvancedController.getSubscription);
-router.post('/subscriptions', AdvancedController.upgradeSubscription);
-
 export default router;

@@ -211,6 +211,30 @@ export class ChatSocketService {
       const fp = Database.get<any>('SELECT id FROM farmer_profiles WHERE user_id = ?', [user.id]);
       const farmerProfileId = fp?.id;
 
+      // Detach socket from prior user's room/socket sets when re-authenticating on an open connection
+      if (ws.user && ws.user.id !== user.id) {
+        const prevSockets = this.userSockets.get(ws.user.id);
+        if (prevSockets) {
+          prevSockets.delete(ws);
+          if (prevSockets.size === 0) {
+            this.userSockets.delete(ws.user.id);
+          }
+        }
+        if (ws.rooms) {
+          for (const roomId of ws.rooms) {
+            const roomClients = this.rooms.get(roomId);
+            if (roomClients) {
+              roomClients.delete(ws);
+              if (roomClients.size === 0) {
+                this.rooms.delete(roomId);
+              }
+            }
+          }
+          ws.rooms.clear();
+        }
+        ws.typingRooms?.clear();
+      }
+
       const wasOnline = this.isUserOnline(user.id);
 
       ws.user = {
@@ -536,6 +560,13 @@ export class ChatSocketService {
         const newText = data.message || payload.message;
 
         if (!ws.user || !conversationId || !messageId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) {
+          return this.sendEvent(ws, 'chat:error', {
+            message: 'Account suspended or inactive.',
+            code: 'FORBIDDEN',
+            conversationId,
+          });
+        }
         if (!this.verifyConversationAccess(ws.user, conversationId)) {
           return this.sendEvent(ws, 'chat:error', {
             message: 'You are not a participant in this conversation.',
@@ -566,6 +597,13 @@ export class ChatSocketService {
         const messageId = data.messageId || payload.messageId;
 
         if (!ws.user || !conversationId || !messageId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) {
+          return this.sendEvent(ws, 'chat:error', {
+            message: 'Account suspended or inactive.',
+            code: 'FORBIDDEN',
+            conversationId,
+          });
+        }
         if (!this.verifyConversationAccess(ws.user, conversationId)) {
           return this.sendEvent(ws, 'chat:error', {
             message: 'You are not a participant in this conversation.',
@@ -599,6 +637,7 @@ export class ChatSocketService {
         const isTyping = data.isTyping !== undefined ? Boolean(data.isTyping) : Boolean(payload.isTyping);
 
         if (!ws.user || !conversationId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) return;
         if (!this.verifyConversationAccess(ws.user, conversationId)) return;
 
         if (isTyping) {
@@ -624,6 +663,7 @@ export class ChatSocketService {
       case 'chat:delivered': {
         const conversationId = data.conversationId || payload.conversationId;
         if (!ws.user || !conversationId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) return;
         if (!this.verifyConversationAccess(ws.user, conversationId)) return;
 
         const deliveredAt = ChatService.markConversationDelivered(conversationId, ws.user.id);
@@ -642,6 +682,7 @@ export class ChatSocketService {
       case 'mark_read': {
         const conversationId = data.conversationId || payload.conversationId;
         if (!ws.user || !conversationId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) return;
         if (!this.verifyConversationAccess(ws.user, conversationId)) return;
 
         const result = ChatService.markMessagesRead(conversationId, ws.user.id);

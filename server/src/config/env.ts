@@ -10,6 +10,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16).default('halder_super_secure_jwt_secret_production_2026_mandi'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   DB_PATH: z.string().default(path.resolve(process.cwd(), 'server', 'halder.db')),
+  // Google OAuth audience verification (recommended in production)
+  GOOGLE_CLIENT_ID: z.string().optional(),
   // Supabase PostgreSQL Cloud Sync (recommended persistent cloud DB for Vercel & production)
   SUPABASE_URL: z.string().optional(),
   SUPABASE_ANON_KEY: z.string().optional(),

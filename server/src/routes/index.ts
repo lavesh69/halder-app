@@ -22,6 +22,7 @@ import requirementRoutes from './requirementRoutes';
 import negotiationRoutes from './negotiationRoutes';
 import mapRoutes from './mapRoutes';
 import smartAlertRoutes from './smartAlertRoutes';
+import sponsoredAdRoutes from './sponsoredAdRoutes';
 import { Database } from '../db/database';
 import { getTursoStatus } from '../db/turso';
 import { getSupabaseStatus } from '../db/supabaseSync';
@@ -131,5 +132,6 @@ apiRouter.use('/requirements', requirementRoutes);
 apiRouter.use('/negotiations', negotiationRoutes);
 apiRouter.use('/map', mapRoutes);
 apiRouter.use('/alerts', smartAlertRoutes);
+apiRouter.use('/sponsored-ads', sponsoredAdRoutes);
 
 export default apiRouter;

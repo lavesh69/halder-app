@@ -56,11 +56,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
   const [currentSlide, setCurrentSlide] = useState(0);
   const [showRolePick, setShowRolePick] = useState(initialShowLogin);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
-  const [isForgotMode, setIsForgotMode] = useState(false);
-  const [forgotStep, setForgotStep] = useState<'request' | 'verify'>('request');
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [inputCode, setInputCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [realName, setRealName] = useState('');
   const [username, setUsername] = useState('');
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -70,63 +65,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [selectedRole, setSelectedRole] = useState<'customer' | 'farmer'>('customer');
 
-  const handleForgotRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!forgotEmail.trim()) {
-      showToast('Please enter your email address', 'error');
-      return;
-    }
-    setIsSubmittingAuth(true);
-    try {
-      await ApiClient.forgotPassword(forgotEmail.trim().toLowerCase());
-      setForgotStep('verify');
-      showToast('If an account exists for this email, check your inbox for the verification code.', 'info');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to request password reset. Check email.', 'error');
-    } finally {
-      setIsSubmittingAuth(false);
-    }
-  };
-
-  const handleResetSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputCode.trim()) {
-      showToast('Please enter the 6-digit verification code', 'error');
-      return;
-    }
-    if (!newPassword.trim() || newPassword.trim().length < 6) {
-      showToast('New password must be at least 6 characters', 'error');
-      return;
-    }
-    setIsSubmittingAuth(true);
-    try {
-      const res = await ApiClient.resetPassword({
-        email: forgotEmail.trim().toLowerCase(),
-        code: inputCode.trim(),
-        newPassword: newPassword.trim(),
-      });
-      const user = res?.data?.user || res?.user;
-      const token = res?.data?.token || res?.token;
-      if (user && token) {
-        setAuthenticatedSession(user, token);
-      }
-      showToast('Password reset successfully! Logged in.', 'success');
-      setIsForgotMode(false);
-      if (onClose) onClose();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to reset password. Please check the code.', 'error');
-    } finally {
-      setIsSubmittingAuth(false);
-    }
-  };
-
   const handleAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!realPassword.trim() || realPassword.trim().length < 6) {
-      showToast('Password must be at least 6 characters long', 'error');
-      return;
-    }
-
     setIsSubmittingAuth(true);
     try {
       if (isRegisterMode) {
@@ -141,8 +81,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
           setIsSubmittingAuth(false);
           return;
         }
-        if (!realName.trim()) {
-          showToast('Please enter your full name', 'error');
+        if (!realName.trim() || realName.trim().length < 2) {
+          showToast('Please enter your full name (at least 2 characters)', 'error');
           setIsSubmittingAuth(false);
           return;
         }
@@ -152,9 +92,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
           return;
         }
         const digits = realPhone.replace(/\D/g, '');
-        const cleanPhone = digits.length >= 10
-          ? digits.slice(-10)
-          : (realPhone.trim() || `98${Math.floor(10000000 + Math.random() * 90000000)}`);
+        if (realPhone.trim() && digits.length < 10) {
+          showToast('Please enter a valid 10-digit mobile number or leave it blank', 'error');
+          setIsSubmittingAuth(false);
+          return;
+        }
+        if (!realPassword.trim() || realPassword.trim().length < 6) {
+          showToast('Password must be at least 6 characters long', 'error');
+          setIsSubmittingAuth(false);
+          return;
+        }
+        const cleanPhone = digits.length >= 10 ? digits.slice(-10) : '';
 
         const res: any = await ApiClient.register({
           username: cleanUsername,
@@ -165,18 +113,28 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
           role: selectedRole,
         });
 
-        const user = res?.user || res?.data?.user;
+        const rawUser = res?.user || res?.data?.user;
+        const farmerProfile = res?.farmerProfile || res?.data?.farmerProfile;
         const token = res?.token || res?.data?.token;
 
-        if (!user || !token) {
+        if (!rawUser || !token) {
           throw new Error('Registration did not return a valid session.');
         }
+
+        const user = farmerProfile?.id && !rawUser.farmerProfileId
+          ? { ...rawUser, farmerProfileId: farmerProfile.id }
+          : rawUser;
 
         setAuthenticatedSession(user, token);
         setHasSeenOnboarding(true);
         setIsLoggedIn(true);
         showToast(`Welcome, @${cleanUsername}! Account successfully created.`, 'success');
       } else {
+        if (!realPassword.trim() || realPassword.trim().length < 6) {
+          showToast('Password must be at least 6 characters long', 'error');
+          setIsSubmittingAuth(false);
+          return;
+        }
         const idToLogin = loginIdentifier.trim() || realEmail.trim();
         if (!idToLogin) {
           showToast('Please enter your username, email, or mobile number', 'error');
@@ -201,11 +159,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
       setIsLoggedIn(true);
       if (onClose) onClose();
     } catch (err: any) {
-      if (err.status === 409 || err.message?.includes('already taken') || err.message?.includes('already exists')) {
-        showToast('This username or email is already taken. Please choose another.', 'error');
-      } else {
-        showToast(err.message || 'Authentication failed. Please check your credentials.', 'error');
-      }
+      showToast(err.message || 'Authentication failed. Please check your details.', 'error');
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -240,10 +194,12 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
               <Logo size="md" showTagline />
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
-              Sign In to Continue
+              {isRegisterMode ? 'Create Your Account' : 'Sign In to Continue'}
             </h2>
             <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-              Sign in with your email or continue with Google
+              {isRegisterMode
+                ? 'Join HALDHAR directly as a Buyer or Farmer'
+                : 'Sign in with your email or continue with Google'}
             </p>
           </div>
 
@@ -295,118 +251,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
           )}
 
           {/* Account Login / Registration Form */}
-          {isForgotMode ? (
-            <div className="space-y-3 bg-white dark:bg-[#1B201D] p-4 sm:p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-soft">
-              <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-2 mb-1">
-                <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                  🔐 {t('auth.reset_password')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsForgotMode(false)}
-                  className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
-                >
-                  {t('auth.back_to_signin')}
-                </button>
-              </div>
-
-              {forgotStep === 'request' ? (
-                <div className="space-y-3">
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {t('auth.reset_sub')}
-                  </p>
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                      {t('auth.email_label')} *
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
-                      <input
-                        type="email"
-                        required
-                        value={forgotEmail}
-                        onChange={(e) => setForgotEmail(e.target.value)}
-                        placeholder="e.g. you@gmail.com"
-                        className="w-full pl-9 pr-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleForgotRequest}
-                    disabled={isSubmittingAuth}
-                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl transition flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    {isSubmittingAuth ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Sending Code...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>{t('auth.get_reset_code')}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                      {t('auth.code_label')} *
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      required
-                      value={inputCode}
-                      onChange={(e) => setInputCode(e.target.value)}
-                      placeholder="123456"
-                      className="w-full px-3 py-2 text-center text-lg font-bold tracking-widest bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                      {t('auth.new_password')} *
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
-                      <input
-                        type="password"
-                        required
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="At least 6 characters"
-                        className="w-full pl-9 pr-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleResetSubmit}
-                    disabled={isSubmittingAuth}
-                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl transition flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    {isSubmittingAuth ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Updating Password...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>{t('auth.reset_and_enter')}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
           <div className="space-y-3 bg-white dark:bg-[#1B201D] p-4 sm:p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-soft">
             <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-2 mb-1">
               <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
@@ -437,6 +281,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
                       <input
                         type="text"
                         required
+                        minLength={3}
+                        maxLength={30}
                         value={username}
                         onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ''))}
                         placeholder="e.g. kisan_ramesh or aman_s"
@@ -533,32 +379,18 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
               )}
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                    {t('auth.password_label')} *
-                  </label>
-                  {!isRegisterMode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsForgotMode(true);
-                        setForgotStep('request');
-                        setForgotEmail(realEmail);
-                      }}
-                      className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                    >
-                      {t('auth.forgot_password')}
-                    </button>
-                  )}
-                </div>
+                <label className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  {t('auth.password_label')} *
+                </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                   <input
                     type="password"
                     required
+                    minLength={6}
                     value={realPassword}
                     onChange={(e) => setRealPassword(e.target.value)}
-                    placeholder="Enter password"
+                    placeholder={isRegisterMode ? 'Minimum 6 characters' : 'Enter password'}
                     className="w-full pl-9 pr-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                   />
                 </div>
@@ -582,7 +414,6 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
                 )}
               </button>
             </div>
-          )}
 
           {/* Divider */}
           <div className="relative flex py-0.5 items-center">
@@ -614,7 +445,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
         </form>
 
         <p className="text-center text-[11px] text-zinc-400 dark:text-zinc-500 pb-2">
-          By continuing, you agree to HALDER's{' '}
+          By continuing, you agree to HALDHAR's{' '}
           <a
             href="/terms.html"
             target="_blank"

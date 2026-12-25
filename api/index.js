@@ -18282,17 +18282,17 @@ var require_router = __commonJS({
     var toString = Object.prototype.toString;
     var proto = module.exports = function(options) {
       var opts = options || {};
-      function router22(req, res, next) {
-        router22.handle(req, res, next);
+      function router23(req, res, next) {
+        router23.handle(req, res, next);
       }
-      setPrototypeOf(router22, proto);
-      router22.params = {};
-      router22._params = [];
-      router22.caseSensitive = opts.caseSensitive;
-      router22.mergeParams = opts.mergeParams;
-      router22.strict = opts.strict;
-      router22.stack = [];
-      return router22;
+      setPrototypeOf(router23, proto);
+      router23.params = {};
+      router23._params = [];
+      router23.caseSensitive = opts.caseSensitive;
+      router23.mergeParams = opts.mergeParams;
+      router23.strict = opts.strict;
+      router23.stack = [];
+      return router23;
     };
     proto.param = function param(name, fn) {
       if (typeof name === "function") {
@@ -20901,7 +20901,7 @@ var require_application = __commonJS({
   "node_modules/express/lib/application.js"(exports, module) {
     "use strict";
     var finalhandler = require_finalhandler();
-    var Router25 = require_router();
+    var Router26 = require_router();
     var methods = require_methods();
     var middleware = require_init();
     var query = require_query();
@@ -20966,7 +20966,7 @@ var require_application = __commonJS({
     };
     app2.lazyrouter = function lazyrouter() {
       if (!this._router) {
-        this._router = new Router25({
+        this._router = new Router26({
           caseSensitive: this.enabled("case sensitive routing"),
           strict: this.enabled("strict routing")
         });
@@ -20975,17 +20975,17 @@ var require_application = __commonJS({
       }
     };
     app2.handle = function handle(req, res, callback) {
-      var router22 = this._router;
+      var router23 = this._router;
       var done = callback || finalhandler(req, res, {
         env: this.get("env"),
         onerror: logerror.bind(this)
       });
-      if (!router22) {
+      if (!router23) {
         debug("no routes defined on app");
         done();
         return;
       }
-      router22.handle(req, res, done);
+      router23.handle(req, res, done);
     };
     app2.use = function use(fn) {
       var offset = 0;
@@ -21005,15 +21005,15 @@ var require_application = __commonJS({
         throw new TypeError("app.use() requires a middleware function");
       }
       this.lazyrouter();
-      var router22 = this._router;
+      var router23 = this._router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router22.use(path8, fn2);
+          return router23.use(path8, fn2);
         }
         debug(".use app under %s", path8);
         fn2.mountpath = path8;
         fn2.parent = this;
-        router22.use(path8, function mounted_app(req, res, next) {
+        router23.use(path8, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             setPrototypeOf(req, orig.request);
@@ -22830,7 +22830,7 @@ var require_express = __commonJS({
     var mixin = require_merge_descriptors();
     var proto = require_application();
     var Route = require_route();
-    var Router25 = require_router();
+    var Router26 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -22853,7 +22853,7 @@ var require_express = __commonJS({
     exports.request = req;
     exports.response = res;
     exports.Route = Route;
-    exports.Router = Router25;
+    exports.Router = Router26;
     exports.json = bodyParser.json;
     exports.query = require_query();
     exports.raw = bodyParser.raw;
@@ -24201,11 +24201,11 @@ function isValidIP(ip, version2) {
   }
   return false;
 }
-function isValidJWT(jwt3, alg) {
-  if (!jwtRegex.test(jwt3))
+function isValidJWT(jwt2, alg) {
+  if (!jwtRegex.test(jwt2))
     return false;
   try {
-    const [header] = jwt3.split(".");
+    const [header] = jwt2.split(".");
     if (!header)
       return false;
     const base64 = header.replace(/-/g, "+").replace(/_/g, "/").padEnd(header.length + (4 - header.length % 4) % 4, "=");
@@ -27746,6 +27746,8 @@ var init_env = __esm({
       JWT_SECRET: external_exports.string().min(16).default("halder_super_secure_jwt_secret_production_2026_mandi"),
       JWT_EXPIRES_IN: external_exports.string().default("7d"),
       DB_PATH: external_exports.string().default(path.resolve(process.cwd(), "server", "halder.db")),
+      // Google OAuth audience verification (recommended in production)
+      GOOGLE_CLIENT_ID: external_exports.string().optional(),
       // Supabase PostgreSQL Cloud Sync (recommended persistent cloud DB for Vercel & production)
       SUPABASE_URL: external_exports.string().optional(),
       SUPABASE_ANON_KEY: external_exports.string().optional(),
@@ -33972,11 +33974,11 @@ var init_stream3 = __esm({
       #closed;
       #sqlIdAlloc;
       /** @private */
-      constructor(client, baseUrl, jwt3, customFetch, remoteEncryptionKey) {
+      constructor(client, baseUrl, jwt2, customFetch, remoteEncryptionKey) {
         super(client.intMode);
         this.#client = client;
         this.#baseUrl = baseUrl.toString();
-        this.#jwt = jwt3;
+        this.#jwt = jwt2;
         this.#fetch = customFetch;
         this.#remoteEncryptionKey = remoteEncryptionKey;
         this.#baton = void 0;
@@ -34300,10 +34302,10 @@ var init_client3 = __esm({
       /** @private */
       _endpoint;
       /** @private */
-      constructor(url, jwt3, customFetch, remoteEncryptionKey, protocolVersion = 2) {
+      constructor(url, jwt2, customFetch, remoteEncryptionKey, protocolVersion = 2) {
         super();
         this.#url = url;
-        this.#jwt = jwt3;
+        this.#jwt = jwt2;
         this.#fetch = customFetch ?? globalThis.fetch;
         this.#remoteEncryptionKey = remoteEncryptionKey;
         this.#closed = void 0;
@@ -34376,8 +34378,8 @@ var init_libsql_url = __esm({
 });
 
 // node_modules/@libsql/hrana-client/lib-esm/index.js
-function openHttp(url, jwt3, customFetch, remoteEncryptionKey, protocolVersion = 2) {
-  return new HttpClient(url instanceof URL ? url : new URL(url), jwt3, customFetch, remoteEncryptionKey, protocolVersion);
+function openHttp(url, jwt2, customFetch, remoteEncryptionKey, protocolVersion = 2) {
+  return new HttpClient(url instanceof URL ? url : new URL(url), jwt2, customFetch, remoteEncryptionKey, protocolVersion);
 }
 var init_lib_esm = __esm({
   "node_modules/@libsql/hrana-client/lib-esm/index.js"() {
@@ -36103,10 +36105,25 @@ var init_supabaseSync = __esm({
       "product_images",
       "conversations",
       "messages",
+      "chat_attachments",
       "favorites",
       "notifications",
       "reviews",
       "reports",
+      "payout_records",
+      "financial_transactions",
+      "mandi_prices",
+      "crop_demand_indicators",
+      "delivery_partners",
+      "delivery_tasks",
+      "b2b_profiles",
+      "wholesale_quotations",
+      "group_buys",
+      "group_buy_participants",
+      "scheduled_procurements",
+      "product_price_slabs",
+      "banned_devices",
+      "sponsored_ads",
       "saved_searches",
       "platform_settings",
       "audit_logs",
@@ -36953,9 +36970,9 @@ var require_jws = __commonJS({
 var require_decode = __commonJS({
   "node_modules/jsonwebtoken/decode.js"(exports, module) {
     var jws = require_jws();
-    module.exports = function(jwt3, options) {
+    module.exports = function(jwt2, options) {
       options = options || {};
-      var decoded = jws.decode(jwt3, options);
+      var decoded = jws.decode(jwt2, options);
       if (!decoded) {
         return null;
       }
@@ -76733,10 +76750,6 @@ var init_customerProfileService = __esm({
 });
 
 // server/src/services/notificationService.ts
-var notificationService_exports = {};
-__export(notificationService_exports, {
-  NotificationService: () => NotificationService
-});
 var NotificationService;
 var init_notificationService = __esm({
   "server/src/services/notificationService.ts"() {
@@ -84133,7 +84146,7 @@ var require_multer = __commonJS({
 });
 
 // server/src/app.ts
-var import_express25 = __toESM(require_express2(), 1);
+var import_express26 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 
 // node_modules/helmet/index.mjs
@@ -84709,7 +84722,7 @@ init_env();
 import path6 from "path";
 
 // server/src/routes/index.ts
-var import_express24 = __toESM(require_express2(), 1);
+var import_express25 = __toESM(require_express2(), 1);
 
 // server/src/routes/authRoutes.ts
 var import_express = __toESM(require_express2(), 1);
@@ -86608,9 +86621,6 @@ var IdentityService = class {
 
 // server/src/services/authService.ts
 init_audit();
-var import_jsonwebtoken2 = __toESM(require_jsonwebtoken(), 1);
-init_env();
-var resetCodeStore = /* @__PURE__ */ new Map();
 var AuthService = class {
   static async register(data) {
     if (data.role === "admin") {
@@ -86643,10 +86653,20 @@ var AuthService = class {
     if (existingEmail) {
       throw AppError.conflict("An account with this email address already exists.", "EMAIL_ALREADY_EXISTS");
     }
-    const existingPhone = Database.get("SELECT id FROM users WHERE phone = ?", [cleanPhone]);
+    const phone10 = digits.length >= 10 ? digits.slice(-10) : "";
+    const phonePlus91 = phone10 ? `+91${phone10}` : "";
+    const phoneSpaced = phone10 ? `+91 ${phone10.slice(0, 5)} ${phone10.slice(5)}` : "";
+    const existingPhone = Database.get(
+      "SELECT id FROM users WHERE phone = ? OR phone = ? OR phone = ?",
+      [cleanPhone, phonePlus91 || cleanPhone, phoneSpaced || cleanPhone]
+    );
     if (existingPhone) {
       if (!data.phone || data.phone.trim() === "") {
-        cleanPhone = `98${Math.floor(1e7 + Math.random() * 9e7)}`;
+        let attempts = 0;
+        while (attempts < 10 && Database.get("SELECT id FROM users WHERE phone = ?", [cleanPhone])) {
+          cleanPhone = `98${Math.floor(1e7 + Math.random() * 9e7)}`;
+          attempts++;
+        }
       } else {
         throw AppError.conflict("An account with this phone number already exists.", "PHONE_ALREADY_EXISTS");
       }
@@ -86847,88 +86867,6 @@ var AuthService = class {
     });
     logAuditEvent(userId, user.role, "ACCOUNT_DELETED", "users", userId);
     return { message: "Account and personal data permanently purged." };
-  }
-  static async forgotPassword(email) {
-    const cleanEmail = email.toLowerCase().trim();
-    const user = Database.get("SELECT id, name, email, role FROM users WHERE LOWER(email) = ?", [cleanEmail]);
-    if (!user) {
-      throw AppError.notFound("No account found with this email address.", "USER_NOT_FOUND");
-    }
-    const code = Math.floor(1e5 + Math.random() * 9e5).toString();
-    const expiresAt = Date.now() + 15 * 60 * 1e3;
-    resetCodeStore.set(cleanEmail, { code, userId: user.id, expiresAt });
-    const resetToken = import_jsonwebtoken2.default.sign(
-      { userId: user.id, email: cleanEmail, code, purpose: "pwd_reset" },
-      env.JWT_SECRET,
-      { expiresIn: "15m" }
-    );
-    logAuditEvent(user.id, user.role, "PASSWORD_RESET_REQUESTED", "users", user.id);
-    if (process.env.NODE_ENV === "test") {
-      return {
-        success: true,
-        message: "Password reset code generated successfully. Please enter the verification code.",
-        code,
-        resetToken
-      };
-    }
-    return {
-      success: true,
-      message: "If an account matches this email, verification instructions have been sent."
-    };
-  }
-  static async resetPassword(data) {
-    const cleanEmail = data.email.toLowerCase().trim();
-    const cleanCode = data.code.trim();
-    if (!data.newPassword || data.newPassword.length < 6) {
-      throw AppError.badRequest("New password must be at least 6 characters long.");
-    }
-    let verifiedUserId = null;
-    if (data.resetToken) {
-      try {
-        const decoded = import_jsonwebtoken2.default.verify(data.resetToken, env.JWT_SECRET);
-        if (decoded && decoded.purpose === "pwd_reset" && decoded.email === cleanEmail && decoded.code === cleanCode) {
-          verifiedUserId = decoded.userId;
-        }
-      } catch (err) {
-        console.warn("[AuthService] Reset token verification failed:", err.message);
-      }
-    }
-    if (!verifiedUserId) {
-      const stored = resetCodeStore.get(cleanEmail);
-      if (stored && stored.code === cleanCode && Date.now() <= stored.expiresAt) {
-        verifiedUserId = stored.userId;
-      }
-    }
-    if (!verifiedUserId) {
-      throw AppError.badRequest("Invalid or expired verification code.", "INVALID_RESET_CODE");
-    }
-    const newHash = await CryptoUtil.hashPassword(data.newPassword);
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    Database.run(
-      "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
-      [newHash, now, verifiedUserId]
-    );
-    resetCodeStore.delete(cleanEmail);
-    const user = Database.get(
-      "SELECT id, halder_id, name, email, phone, role, profile_image, status, created_at FROM users WHERE id = ?",
-      [verifiedUserId]
-    );
-    let farmerProfile = null;
-    if (user && user.role === "farmer") {
-      farmerProfile = Database.get("SELECT * FROM farmer_profiles WHERE user_id = ?", [user.id]);
-    }
-    const token = CryptoUtil.generateToken({
-      userId: user.id,
-      role: user.role,
-      email: user.email
-    });
-    logAuditEvent(user.id, user.role, "PASSWORD_RESET_COMPLETED", "users", user.id);
-    return {
-      message: "Password reset successfully. You are now logged in.",
-      user,
-      farmerProfile,
-      token
-    };
   }
 };
 
@@ -87143,6 +87081,12 @@ var GoogleAuthService = class {
           [existingIdentity2.user_id]
         );
         if (user2) {
+          if (user2.role === "admin") {
+            throw AppError.forbidden("Administrative accounts cannot sign in via Google.", "ADMIN_GOOGLE_BLOCKED");
+          }
+          if (user2.status === "suspended") {
+            throw AppError.forbidden("Your account has been suspended.", "ACCOUNT_SUSPENDED");
+          }
           const token2 = CryptoUtil.generateToken({
             userId: user2.id,
             role: user2.role,
@@ -87156,6 +87100,12 @@ var GoogleAuthService = class {
         [googleUser.email]
       );
       if (existingUser) {
+        if (existingUser.role === "admin") {
+          throw AppError.forbidden("Administrative accounts cannot sign in via Google.", "ADMIN_GOOGLE_BLOCKED");
+        }
+        if (existingUser.status === "suspended") {
+          throw AppError.forbidden("Your account has been suspended.", "ACCOUNT_SUSPENDED");
+        }
         const token2 = CryptoUtil.generateToken({
           userId: existingUser.id,
           role: existingUser.role,
@@ -87410,36 +87360,6 @@ var AuthController = class {
       const { password } = req.body || {};
       const result = await AuthService.deleteAccount(userId, password);
       res.clearCookie("halder_token");
-      res.json({
-        success: true,
-        data: result
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-  static async forgotPassword(req, res, next) {
-    try {
-      const { email } = req.body;
-      const result = await AuthService.forgotPassword(email);
-      res.json({
-        success: true,
-        data: result
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-  static async resetPassword(req, res, next) {
-    try {
-      const { email, code, newPassword, resetToken } = req.body;
-      const result = await AuthService.resetPassword({ email, code, newPassword, resetToken });
-      res.cookie("halder_token", result.token, {
-        httpOnly: true,
-        secure: env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1e3
-      });
       res.json({
         success: true,
         data: result
@@ -88570,15 +88490,6 @@ var googleSchema = external_exports.object({
   idToken: external_exports.string().min(10),
   role: external_exports.enum(["customer", "farmer", "admin"]).optional()
 });
-var forgotPasswordSchema = external_exports.object({
-  email: external_exports.string().email().max(120)
-});
-var resetPasswordSchema = external_exports.object({
-  email: external_exports.string().email().max(120),
-  code: external_exports.string().min(4).max(10),
-  newPassword: external_exports.string().min(6).max(128),
-  resetToken: external_exports.string().optional()
-});
 var changePasswordSchema = external_exports.object({
   currentPassword: external_exports.string().min(1, "Current password is required").max(128),
   newPassword: external_exports.string().min(8, "New password must be at least 8 characters").max(128)
@@ -88601,8 +88512,6 @@ router.all("/verify-otp", (req, res) => {
 router.post("/register", loginLimiter, validateBody(registerSchema), AuthController.register);
 router.post("/login", loginLimiter, validateBody(loginSchema), AuthController.login);
 router.post("/google", loginLimiter, validateBody(googleSchema), AuthController.googleLogin);
-router.post("/forgot-password", loginLimiter, validateBody(forgotPasswordSchema), AuthController.forgotPassword);
-router.post("/reset-password", loginLimiter, validateBody(resetPasswordSchema), AuthController.resetPassword);
 router.post("/logout", AuthController.logout);
 router.get("/me", authenticateUser, AuthController.getMe);
 router.post("/change-password", authenticateUser, validateBody(changePasswordSchema), AuthController.changePassword);
@@ -89550,7 +89459,7 @@ var ProductController = class {
           const farmName = sanitizeText(req.body.farmName || `${user.name}'s Produce`);
           Database.run(
             `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, 'verified', 5.0, 0, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, 'pending', 5.0, 0, ?, ?)`,
             [
               farmerId,
               user.id,
@@ -90380,13 +90289,19 @@ init_database();
 init_errors3();
 init_sanitize();
 init_storageService();
+init_notificationService();
 var FarmerService = class _FarmerService {
-  static getProfile(farmerId) {
+  static getProfile(farmerId, includePrivate = false) {
     const farmer = Database.get(
-      `SELECT f.*, u.name, u.phone, u.email
-       FROM farmer_profiles f
-       JOIN users u ON f.user_id = u.id
-       WHERE f.id = ?`,
+      includePrivate ? `SELECT f.*, u.name, u.phone, u.email
+           FROM farmer_profiles f
+           JOIN users u ON f.user_id = u.id
+           WHERE f.id = ?` : `SELECT f.id, f.user_id, f.farm_name, f.description, f.location, f.city, f.latitude, f.longitude,
+                  f.verification_status, f.rating, f.total_orders, f.total_listings_count, f.response_rate,
+                  f.joined_year, f.avatar, f.cover_image, f.created_at, f.updated_at, u.name
+           FROM farmer_profiles f
+           JOIN users u ON f.user_id = u.id
+           WHERE f.id = ?`,
       [farmerId]
     );
     if (!farmer) {
@@ -90615,38 +90530,33 @@ var FarmerService = class _FarmerService {
     if (!input.amount || input.amount <= 0) {
       throw AppError.badRequest("Withdrawal amount must be greater than 0.");
     }
-    const earnings = this.getEarnings(farmerId);
-    if (input.amount > earnings.availableBalance) {
-      throw AppError.badRequest(`Insufficient balance. Available: \u20B9${earnings.availableBalance}, Requested: \u20B9${input.amount}`);
-    }
-    if (!earnings.bankDetails.isConfigured) {
-      throw AppError.badRequest("Please configure your Bank Account or UPI ID before requesting a payout.");
-    }
     const id = `pay-${v4_default()}`;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const ref = `SETTLE-HLD-${Math.floor(1e5 + Math.random() * 9e5)}`;
-    const method = input.method || (earnings.bankDetails.upiId ? "upi" : "bank_transfer");
-    Database.run(
-      `INSERT INTO payout_records (
-        id, farmer_id, order_id, gross_amount, platform_fee, net_amount,
-        status, payout_method, payout_reference, created_at, processed_at
-      ) VALUES (?, ?, NULL, ?, 0, ?, 'processed', ?, ?, ?, ?)`,
-      [
-        id,
-        farmerId,
-        input.amount,
-        input.amount,
-        method,
-        ref,
-        now,
-        now
-      ]
-    );
+    let method = "upi";
+    let remainingBalance = 0;
+    Database.transaction(() => {
+      const earnings = this.getEarnings(farmerId);
+      if (input.amount > earnings.availableBalance) {
+        throw AppError.badRequest(`Insufficient balance. Available: \u20B9${earnings.availableBalance}, Requested: \u20B9${input.amount}`);
+      }
+      if (!earnings.bankDetails.isConfigured) {
+        throw AppError.badRequest("Please configure your Bank Account or UPI ID before requesting a payout.");
+      }
+      method = input.method || (earnings.bankDetails.upiId ? "upi" : "bank_transfer");
+      remainingBalance = Number((earnings.availableBalance - input.amount).toFixed(2));
+      Database.run(
+        `INSERT INTO payout_records (
+          id, farmer_id, order_id, gross_amount, platform_fee, net_amount,
+          status, payout_method, payout_reference, created_at, processed_at
+        ) VALUES (?, ?, NULL, ?, 0, ?, 'processed', ?, ?, ?, ?)`,
+        [id, farmerId, input.amount, input.amount, method, ref, now, now]
+      );
+    });
     try {
       const farmerProfile = Database.get("SELECT user_id FROM farmer_profiles WHERE id = ?", [farmerId]);
       if (farmerProfile) {
-        const { NotificationService: NotificationService2 } = (init_notificationService(), __toCommonJS(notificationService_exports));
-        NotificationService2.createAndPush({
+        NotificationService.createAndPush({
           userId: farmerProfile.user_id,
           recipientRole: "farmer",
           type: "system",
@@ -90665,7 +90575,7 @@ var FarmerService = class _FarmerService {
       payoutMethod: method,
       reference: ref,
       createdAt: now,
-      availableBalance: Number((earnings.availableBalance - input.amount).toFixed(2))
+      availableBalance: remainingBalance
     };
   }
   static recordPayout(farmerId, data) {
@@ -90934,7 +90844,9 @@ var FarmerController = class {
   }
   static async getProfile(req, res, next) {
     try {
-      const profile = FarmerService.getProfile(getParam(req, "id"));
+      const farmerId = getParam(req, "id");
+      const isPrivileged = req.user?.role === "admin" || req.user?.farmerProfileId === farmerId;
+      const profile = FarmerService.getProfile(farmerId, isPrivileged);
       res.json({
         success: true,
         data: profile
@@ -91621,20 +91533,7 @@ var ChatService = class {
       customerId = targetUser.id;
       farmerProfileId = initiatorFp.id;
     } else {
-      const newFpId = `farmer-${targetUser.id.replace(/^user-/, "")}`;
-      const now2 = (/* @__PURE__ */ new Date()).toISOString();
-      Database.run(
-        `INSERT OR IGNORE INTO farmer_profiles (
-          id, user_id, farm_name, description, location, city, verification_status, rating, created_at, updated_at
-        ) VALUES (?, ?, ?, '', '', '', 'pending', 5.0, ?, ?)`,
-        [newFpId, targetUser.id, targetUser.name, now2, now2]
-      );
-      const createdFp = Database.get("SELECT * FROM farmer_profiles WHERE user_id = ?", [targetUser.id]);
-      if (!createdFp) {
-        throw AppError.notFound("Target seller profile could not be resolved.");
-      }
-      customerId = initiatorUser.id;
-      farmerProfileId = createdFp.id;
+      throw AppError.badRequest("Direct chat is available with registered farmer/seller accounts only.", "SELLER_PROFILE_REQUIRED");
     }
     let conv = Database.get(
       "SELECT * FROM conversations WHERE customer_id = ? AND farmer_id = ?",
@@ -92099,6 +91998,7 @@ var ChatService = class {
         `UPDATE messages SET deleted_at = ?, message = '', attachments_json = NULL WHERE id = ?`,
         [now, messageId]
       );
+      Database.run(`DELETE FROM chat_attachments WHERE message_id = ?`, [messageId]);
       Database.run("UPDATE conversations SET updated_at = ? WHERE id = ?", [now, conversationId]);
     }
     const updated = Database.get("SELECT * FROM messages WHERE id = ?", [messageId]);
@@ -92434,6 +92334,28 @@ var ChatSocketService = class {
       }
       const fp = Database.get("SELECT id FROM farmer_profiles WHERE user_id = ?", [user.id]);
       const farmerProfileId = fp?.id;
+      if (ws.user && ws.user.id !== user.id) {
+        const prevSockets = this.userSockets.get(ws.user.id);
+        if (prevSockets) {
+          prevSockets.delete(ws);
+          if (prevSockets.size === 0) {
+            this.userSockets.delete(ws.user.id);
+          }
+        }
+        if (ws.rooms) {
+          for (const roomId of ws.rooms) {
+            const roomClients = this.rooms.get(roomId);
+            if (roomClients) {
+              roomClients.delete(ws);
+              if (roomClients.size === 0) {
+                this.rooms.delete(roomId);
+              }
+            }
+          }
+          ws.rooms.clear();
+        }
+        ws.typingRooms?.clear();
+      }
       const wasOnline = this.isUserOnline(user.id);
       ws.user = {
         id: user.id,
@@ -92710,6 +92632,13 @@ var ChatSocketService = class {
         const messageId = data.messageId || payload.messageId;
         const newText = data.message || payload.message;
         if (!ws.user || !conversationId || !messageId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) {
+          return this.sendEvent(ws, "chat:error", {
+            message: "Account suspended or inactive.",
+            code: "FORBIDDEN",
+            conversationId
+          });
+        }
         if (!this.verifyConversationAccess(ws.user, conversationId)) {
           return this.sendEvent(ws, "chat:error", {
             message: "You are not a participant in this conversation.",
@@ -92737,6 +92666,13 @@ var ChatSocketService = class {
         const conversationId = data.conversationId || payload.conversationId;
         const messageId = data.messageId || payload.messageId;
         if (!ws.user || !conversationId || !messageId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) {
+          return this.sendEvent(ws, "chat:error", {
+            message: "Account suspended or inactive.",
+            code: "FORBIDDEN",
+            conversationId
+          });
+        }
         if (!this.verifyConversationAccess(ws.user, conversationId)) {
           return this.sendEvent(ws, "chat:error", {
             message: "You are not a participant in this conversation.",
@@ -92767,6 +92703,7 @@ var ChatSocketService = class {
         const conversationId = data.conversationId || payload.conversationId;
         const isTyping = data.isTyping !== void 0 ? Boolean(data.isTyping) : Boolean(payload.isTyping);
         if (!ws.user || !conversationId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) return;
         if (!this.verifyConversationAccess(ws.user, conversationId)) return;
         if (isTyping) {
           ws.typingRooms?.add(conversationId);
@@ -92789,6 +92726,7 @@ var ChatSocketService = class {
       case "chat:delivered": {
         const conversationId = data.conversationId || payload.conversationId;
         if (!ws.user || !conversationId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) return;
         if (!this.verifyConversationAccess(ws.user, conversationId)) return;
         const deliveredAt = ChatService.markConversationDelivered(conversationId, ws.user.id);
         if (deliveredAt) {
@@ -92805,6 +92743,7 @@ var ChatSocketService = class {
       case "mark_read": {
         const conversationId = data.conversationId || payload.conversationId;
         if (!ws.user || !conversationId) return;
+        if (!this.isUserActiveInDb(ws.user.id)) return;
         if (!this.verifyConversationAccess(ws.user, conversationId)) return;
         const result = ChatService.markMessagesRead(conversationId, ws.user.id);
         const partnerUserId = this.resolveRecipientUserId(conversationId, ws.user.id);
@@ -93813,19 +93752,12 @@ var AdminService = class {
   static purgeTestAccounts() {
     Database.run(`DELETE FROM banned_devices WHERE device_id LIKE 'test-%'`);
     const testPatterns = [
-      "Ramesh Negi %",
-      "Rohit Verma %",
       "Storage Test Farmer%",
       "Live Kisan Test%",
       "%test%@test.com",
       "%test_chat%",
       "%farmer_test_%",
-      "buyer_test_%",
-      "Ramesh Singh%",
-      "Kishore Singh%",
-      "Suresh Chandra%",
-      "Vikas Rawat%",
-      "Balwant Singh Negi%"
+      "buyer_test_%"
     ];
     let totalDeleted = 0;
     for (const pattern of testPatterns) {
@@ -93840,7 +93772,7 @@ var AdminService = class {
       totalDeleted += Number(res.changes);
     }
     const res2 = Database.run(
-      `DELETE FROM users WHERE (email LIKE '%1795%' OR email LIKE 'ramesh_%@gmail.com' OR email LIKE '%@test.com') AND id NOT IN ('user-admin-1', 'user-cust-1', 'user-farm-1', 'user-farm-2', 'user-farm-3', 'user-del-1')`
+      `DELETE FROM users WHERE email LIKE '%@test.com' AND id NOT IN ('user-admin-1', 'user-cust-1', 'user-farm-1', 'user-farm-2', 'user-farm-3', 'user-del-1')`
     );
     totalDeleted += Number(res2.changes);
     return { purgedCount: totalDeleted };
@@ -94555,6 +94487,9 @@ var PaymentService = class {
     if (actor && actor.role !== "admin" && order.customer_id !== actor.id) {
       throw AppError.forbidden("You are not authorized to confirm payment for another user's order.");
     }
+    if (["cancelled", "rejected", "refunded"].includes(order.order_status)) {
+      throw AppError.badRequest("Cannot record payment for a cancelled, rejected, or refunded order.");
+    }
     const existingPayout = Database.get("SELECT * FROM payout_records WHERE order_id = ?", [orderId]);
     if (existingPayout || order.payment_status === "paid") {
       return {
@@ -94634,16 +94569,21 @@ var PaymentService = class {
    * Request Payout Withdrawal
    */
   static requestFarmerPayout(farmerId, amount, upiOrBank) {
-    const summary = this.getFarmerPayoutSummary(farmerId);
-    if (amount > summary.availableBalance || amount <= 0) {
-      throw AppError.badRequest("Requested amount exceeds available balance.");
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw AppError.badRequest("Requested amount must be greater than zero.");
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const ref = `IMPS-${v4_default().slice(0, 8).toUpperCase()}`;
-    Database.run(
-      "UPDATE payout_records SET status = 'processed', processed_at = ?, payout_reference = ? WHERE farmer_id = ? AND status = 'pending'",
-      [now, ref, farmerId]
-    );
+    Database.transaction(() => {
+      const summary = this.getFarmerPayoutSummary(farmerId);
+      if (amount > summary.availableBalance) {
+        throw AppError.badRequest("Requested amount exceeds available balance.");
+      }
+      Database.run(
+        "UPDATE payout_records SET status = 'processed', processed_at = ?, payout_reference = ? WHERE farmer_id = ? AND status = 'pending'",
+        [now, ref, farmerId]
+      );
+    });
     return {
       success: true,
       amount,
@@ -95071,16 +95011,18 @@ var GPayService = class {
     if (cleanOrderId.length < 3 || /^[_%\s]+$/.test(cleanOrderId)) {
       throw AppError.badRequest("A valid orderId is required for GPay verification.");
     }
-    const escapedForLike = cleanOrderId.replace(/[\\%_]/g, "\\$&");
     const order = Database.get(
-      `SELECT id, customer_id, payment_status FROM orders WHERE id = ? OR notes LIKE ? ESCAPE '\\' LIMIT 1`,
-      [cleanOrderId, `%${escapedForLike}%`]
+      `SELECT id, customer_id, payment_status, order_status FROM orders WHERE id = ? LIMIT 1`,
+      [cleanOrderId]
     );
     if (!order) {
       throw AppError.notFound("Matching order not found for Google Pay verification.");
     }
-    if (actor && actor.role !== "admin" && order.customer_id !== actor.id) {
+    if (!actor || actor.role !== "admin" && order.customer_id !== actor.id) {
       throw AppError.forbidden("You are not authorized to verify payment for this order.");
+    }
+    if (["cancelled", "rejected", "refunded"].includes(order.order_status)) {
+      throw AppError.badRequest("Cannot mark a cancelled, rejected, or refunded order as paid.");
     }
     Database.run(
       `UPDATE orders 
@@ -95121,9 +95063,16 @@ var PaymentController = class {
   }
   static async getFarmerPayouts(req, res, next) {
     try {
-      const farmerId = req.query.farmerId || req.user?.farmerProfileId;
+      const requestedId = req.query.farmerId;
+      const farmerId = requestedId || req.user?.farmerProfileId;
       if (!farmerId) {
         return res.status(400).json({ success: false, error: { message: "Farmer ID required" } });
+      }
+      if (req.user?.role !== "admin" && req.user?.farmerProfileId !== farmerId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "FORBIDDEN", message: "You are not authorized to view another farmer's payouts." }
+        });
       }
       const summary = PaymentService.getFarmerPayoutSummary(farmerId);
       res.status(200).json({ success: true, data: summary });
@@ -95133,7 +95082,13 @@ var PaymentController = class {
   }
   static async requestPayout(req, res, next) {
     try {
-      const farmerId = req.user?.farmerProfileId || req.body.farmerId;
+      const farmerId = req.user?.role === "admin" ? req.body.farmerId || req.user?.farmerProfileId : req.user?.farmerProfileId;
+      if (!farmerId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "FORBIDDEN", message: "Valid farmer profile required for payout request." }
+        });
+      }
       const { amount, upiOrBank } = req.body;
       const result = PaymentService.requestFarmerPayout(farmerId, amount, upiOrBank);
       res.status(200).json({ success: true, data: result });
@@ -95266,7 +95221,7 @@ paymentRoutes.use("/paytm", (req, res) => {
 });
 paymentRoutes.post(
   "/gpay/initiate",
-  optionalAuth,
+  authenticateUser,
   validateBody(
     external_exports.object({
       amount: external_exports.number().positive(),
@@ -95281,7 +95236,7 @@ paymentRoutes.post(
 );
 paymentRoutes.post(
   "/gpay/verify",
-  optionalAuth,
+  authenticateUser,
   validateBody(
     external_exports.object({
       orderId: external_exports.string(),
@@ -95573,11 +95528,27 @@ var ReportService = class {
         throw AppError.notFound("Associated order not found");
       }
     }
-    const id = "ticket-" + Date.now();
+    const id = `ticket-${Date.now()}-${Math.floor(Math.random() * 1e5)}`;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const cleanReason = sanitizeText(data.reason);
     const cleanDesc = data.description ? sanitizeText(data.description) : null;
-    const cleanCategory = data.category || "general";
+    const VALID_CATEGORIES = /* @__PURE__ */ new Set([
+      "general",
+      "quality_issue",
+      "delivery_delay",
+      "damaged_goods",
+      "billing_dispute",
+      "middleman_complaint"
+    ]);
+    const rawCategory = data.category || "general";
+    const mappedCategory = rawCategory === "logistics" ? "delivery_delay" : rawCategory;
+    if (!VALID_CATEGORIES.has(mappedCategory)) {
+      throw AppError.badRequest(
+        `Invalid report category "${rawCategory}". Allowed: ${Array.from(VALID_CATEGORIES).join(", ")}`,
+        "INVALID_REPORT_CATEGORY"
+      );
+    }
+    const cleanCategory = mappedCategory;
     const cleanPriority = data.priority || "medium";
     const cleanEvidence = data.evidenceUrl ? sanitizeText(data.evidenceUrl) : "";
     Database.run(
@@ -96440,7 +96411,12 @@ var LogisticsController = class _LogisticsController {
         params.push(status);
       }
       query += " ORDER BY dt.created_at DESC";
-      const tasks = Database.query(query, params);
+      const tasks = Database.query(query, params).map((t) => {
+        if (req.user?.role === "admin") return t;
+        const copy = { ...t };
+        delete copy.otp_code;
+        return copy;
+      });
       res.json({ success: true, count: tasks.length, data: tasks });
     } catch (err) {
       next(err);
@@ -96891,15 +96867,35 @@ var FinanceController = class {
       if (!farmerId || !amount || Number(amount) <= 0) {
         throw AppError.badRequest("Valid farmerId and positive withdrawal amount are required");
       }
+      if (req.user?.role !== "admin" && req.user?.farmerProfileId !== farmerId) {
+        throw AppError.forbidden("You are not authorized to withdraw funds for this farmer account.");
+      }
       const minSetting = Database.get("SELECT value FROM platform_settings WHERE key = 'min_withdrawal_amount'");
       const minAmount = minSetting ? Number(minSetting.value) : 100;
       if (Number(amount) < minAmount) {
         throw AppError.badRequest(`Minimum withdrawal amount is \u20B9${minAmount}`);
       }
-      const payoutId = "payout-" + Date.now();
-      const now = (/* @__PURE__ */ new Date()).toISOString();
       const numAmount = Number(amount);
+      const payoutId = `payout-${Date.now()}-${Math.floor(Math.random() * 1e5)}`;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
       Database.transaction(() => {
+        const salesRow = Database.get(
+          `SELECT COALESCE(SUM(subtotal), 0) as gross
+           FROM orders
+           WHERE farmer_id = ? AND order_status = 'delivered'`,
+          [farmerId]
+        );
+        const paidOutRow = Database.get(
+          `SELECT COALESCE(SUM(net_amount), 0) as withdrawn
+           FROM payout_records
+           WHERE farmer_id = ? AND status IN ('pending', 'processed')`,
+          [farmerId]
+        );
+        const netLifetime = Math.round((salesRow?.gross || 0) * 0.95 * 100) / 100;
+        const available = Math.max(0, Math.round((netLifetime - (paidOutRow?.withdrawn || 0)) * 100) / 100);
+        if (numAmount > available) {
+          throw AppError.badRequest(`Insufficient available balance. Available: \u20B9${available}, Requested: \u20B9${numAmount}`);
+        }
         Database.run(
           `INSERT INTO payout_records (
             id, farmer_id, gross_amount, platform_fee, net_amount,
@@ -96916,18 +96912,20 @@ var FinanceController = class {
             now
           ]
         );
-        const txnId = "txn-" + Date.now();
+        const txnId = `txn-${Date.now()}-${Math.floor(Math.random() * 1e5)}`;
+        const balanceAfter = Math.max(0, Math.round((available - numAmount) * 100) / 100);
         Database.run(
           `INSERT INTO financial_transactions (
             id, transaction_ref, type, reference_id, farmer_id,
             debit_amount, credit_amount, balance_after, description, status, created_at
-          ) VALUES (?, ?, 'farmer_payout', ?, ?, ?, 0, 0, ?, 'completed', ?)`,
+          ) VALUES (?, ?, 'farmer_payout', ?, ?, ?, 0, ?, ?, 'completed', ?)`,
           [
             txnId,
-            "TXN-OUT-" + Date.now(),
+            `TXN-OUT-${Date.now()}-${Math.floor(Math.random() * 1e5)}`,
             payoutId,
             farmerId,
             numAmount,
+            balanceAfter,
             `Settlement payout transfer via ${payoutMethod || "UPI"} to farmer`,
             now
           ]
@@ -97015,14 +97013,14 @@ var FinanceController = class {
 // server/src/routes/financeRoutes.ts
 var router16 = (0, import_express18.Router)();
 router16.use(authenticateUser);
-router16.get("/dashboard", FinanceController.getDashboard);
+router16.get("/dashboard", requireRole("admin"), FinanceController.getDashboard);
 router16.get("/farmer-earnings/:farmerId", FinanceController.getFarmerEarnings);
 router16.post("/withdraw", FinanceController.requestWithdrawal);
-router16.get("/transactions", FinanceController.getTransactions);
-router16.get("/settings", FinanceController.getSettings);
+router16.get("/transactions", requireRole("admin"), FinanceController.getTransactions);
+router16.get("/settings", requireRole("admin"), FinanceController.getSettings);
 router16.put("/settings", requireRole("admin"), FinanceController.updateSettings);
 router16.patch("/settings", requireRole("admin"), FinanceController.updateSettings);
-router16.get("/export", FinanceController.exportCsv);
+router16.get("/export", requireRole("admin"), FinanceController.exportCsv);
 var financeRoutes_default = router16;
 
 // server/src/routes/advancedRoutes.ts
@@ -97698,57 +97696,6 @@ var AdvancedController = class {
       next(err);
     }
   }
-  // --- FARMER SUBSCRIPTION PLANS ---
-  // GET /api/v1/advanced/subscriptions/:farmerId
-  static getSubscription(req, res, next) {
-    try {
-      const farmerId = getParam(req, "farmerId");
-      const sub = Database.get(
-        "SELECT * FROM farmer_subscriptions WHERE farmer_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1",
-        [farmerId]
-      );
-      const plans = [
-        { id: "free", name: "Free Kisan", priceMonthly: 0, maxListings: 10, features: ["10 Active Produce Listings", "Local Consumer Chat", "Standard Mandi Bhav"] },
-        { id: "kisan_mitra", name: "Kisan Mitra (Basic)", priceMonthly: 199, maxListings: 25, features: ["25 Active Listings", "SMS & WhatsApp Order Alerts", "Direct Wholesale B2B", "Zero Commission Boost"] },
-        { id: "samridhi", name: "Samridhi (Professional)", priceMonthly: 499, maxListings: 100, features: ["100 Active Listings", "Cold Storage Logistics Booking", "Custom Farm Storefront", "Dedicated Account Manager"] },
-        { id: "fpo_enterprise", name: "FPO / Cooperative Pro", priceMonthly: 1499, maxListings: 500, features: ["500 Active Listings", "Multi-Farmer Aggregation", "Direct Institution B2B Contracts", "Export Quality Labeling"] }
-      ];
-      res.json({
-        success: true,
-        data: {
-          currentSubscription: sub || { plan_tier: "free", status: "active", auto_renew: 1 },
-          availablePlans: plans
-        }
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-  // POST /api/v1/advanced/subscriptions
-  static upgradeSubscription(req, res, next) {
-    try {
-      const { farmer_id, plan_tier } = req.body;
-      if (!farmer_id || !plan_tier) {
-        throw AppError.badRequest("farmer_id and plan_tier are required");
-      }
-      const id = "sub-" + Date.now();
-      const now = /* @__PURE__ */ new Date();
-      const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1e3).toISOString().split("T")[0];
-      Database.transaction(() => {
-        Database.run("UPDATE farmer_subscriptions SET status = 'cancelled' WHERE farmer_id = ?", [farmer_id]);
-        Database.run(
-          `INSERT INTO farmer_subscriptions (
-            id, farmer_id, plan_tier, billing_cycle, start_date, next_billing_date, auto_renew, status, created_at, updated_at
-          ) VALUES (?, ?, ?, 'monthly', ?, ?, 1, 'active', ?, ?)`,
-          [id, farmer_id, plan_tier, now.toISOString().split("T")[0], nextMonth, now.toISOString(), now.toISOString()]
-        );
-      });
-      const updated = Database.get("SELECT * FROM farmer_subscriptions WHERE id = ?", [id]);
-      res.json({ success: true, message: `Upgraded to ${plan_tier} plan!`, data: updated });
-    } catch (err) {
-      next(err);
-    }
-  }
 };
 
 // server/src/routes/advancedRoutes.ts
@@ -97772,8 +97719,6 @@ router17.put("/procurements/:id", AdvancedController.updateProcurement);
 router17.patch("/procurements/:id/status", AdvancedController.updateProcurementStatus);
 router17.post("/procurements/:id/skip", AdvancedController.skipNextDelivery);
 router17.post("/procurements/:id/execute", AdvancedController.executeProcurement);
-router17.get("/subscriptions/:farmerId", AdvancedController.getSubscription);
-router17.post("/subscriptions", AdvancedController.upgradeSubscription);
 var advancedRoutes_default = router17;
 
 // server/src/routes/requirementRoutes.ts
@@ -99169,11 +99114,189 @@ router21.delete("/saved-searches/:id", authenticateUser, SmartAlertController.de
 router21.patch("/saved-searches/:id/toggle", authenticateUser, SmartAlertController.toggleSavedSearch);
 var smartAlertRoutes_default = router21;
 
+// server/src/routes/sponsoredAdRoutes.ts
+var import_express24 = __toESM(require_express2(), 1);
+init_zod();
+init_esm();
+init_database();
+init_storageService();
+init_sanitize();
+init_errors3();
+init_audit();
+var router22 = (0, import_express24.Router)();
+var safeUrlSchema = external_exports.string().max(500).optional().refine(
+  (val) => !val || val.trim() === "" || /^https?:\/\//i.test(val.trim()),
+  { message: "Target URL must start with http:// or https://" }
+);
+var createSponsoredAdSchema = external_exports.object({
+  title: external_exports.string().min(2).max(120),
+  sponsorName: external_exports.string().max(120).optional(),
+  description: external_exports.string().max(400).optional(),
+  imageUrl: external_exports.string().min(5),
+  ctaLabel: external_exports.string().max(40).optional(),
+  targetUrl: safeUrlSchema,
+  phone: external_exports.string().max(25).optional(),
+  placement: external_exports.enum(["home_top", "feed_inline"]).default("home_top"),
+  startDate: external_exports.string().max(40).optional().nullable(),
+  endDate: external_exports.string().max(40).optional().nullable(),
+  isActive: external_exports.boolean().optional().default(true)
+});
+var updateSponsoredAdSchema = createSponsoredAdSchema.partial();
+router22.get("/", (req, res, next) => {
+  try {
+    const placement = typeof req.query.placement === "string" ? req.query.placement : void 0;
+    const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    let sql = `
+      SELECT id, title, sponsor_name, description, image_url, cta_label, target_url, phone,
+             placement, start_date, end_date, is_active, created_at, updated_at
+      FROM sponsored_ads
+      WHERE is_active = 1
+        AND (start_date IS NULL OR start_date = '' OR start_date <= ?)
+        AND (end_date IS NULL OR end_date = '' OR end_date >= ?)
+    `;
+    const params = [today, today];
+    if (placement === "home_top" || placement === "feed_inline") {
+      sql += " AND placement = ?";
+      params.push(placement);
+    }
+    sql += " ORDER BY created_at DESC LIMIT 20";
+    const rows = Database.query(sql, params);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+router22.get("/admin", authenticateUser, requireRole("admin"), (_req, res, next) => {
+  try {
+    const rows = Database.query(
+      "SELECT * FROM sponsored_ads ORDER BY created_at DESC LIMIT 100"
+    );
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+router22.post(
+  "/",
+  authenticateUser,
+  requireRole("admin"),
+  validateBody(createSponsoredAdSchema),
+  async (req, res, next) => {
+    try {
+      const body = req.body;
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const processedImage = await StorageService.processImagePayload(body.imageUrl, "produce", baseUrl);
+      const id = `sad-${v4_default()}`;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      Database.run(
+        `INSERT INTO sponsored_ads (
+          id, title, sponsor_name, description, image_url, cta_label, target_url, phone,
+          placement, start_date, end_date, is_active, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          sanitizeText(body.title.trim()),
+          sanitizeText((body.sponsorName || "").trim()),
+          sanitizeText((body.description || "").trim()),
+          processedImage,
+          sanitizeText((body.ctaLabel || "Learn More").trim()) || "Learn More",
+          (body.targetUrl || "").trim(),
+          (body.phone || "").trim(),
+          body.placement,
+          body.startDate ? body.startDate.trim() : null,
+          body.endDate ? body.endDate.trim() : null,
+          body.isActive === false ? 0 : 1,
+          req.user.id,
+          now,
+          now
+        ]
+      );
+      const created = Database.get("SELECT * FROM sponsored_ads WHERE id = ?", [id]);
+      logAuditEvent(req.user.id, "admin", "SPONSORED_AD_CREATED", "sponsored_ads", id, {
+        title: created.title,
+        placement: created.placement
+      });
+      res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+router22.patch(
+  "/:id",
+  authenticateUser,
+  requireRole("admin"),
+  validateBody(updateSponsoredAdSchema),
+  async (req, res, next) => {
+    try {
+      const id = getParam(req, "id");
+      const existing = Database.get("SELECT * FROM sponsored_ads WHERE id = ?", [id]);
+      if (!existing) {
+        throw AppError.notFound("Sponsored ad not found.");
+      }
+      const body = req.body;
+      let nextImage = existing.image_url;
+      if (body.imageUrl !== void 0) {
+        const baseUrl = `${req.protocol}://${req.get("host")}`;
+        nextImage = await StorageService.processImagePayload(body.imageUrl, "produce", baseUrl);
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      Database.run(
+        `UPDATE sponsored_ads
+         SET title = ?, sponsor_name = ?, description = ?, image_url = ?, cta_label = ?,
+             target_url = ?, phone = ?, placement = ?, start_date = ?, end_date = ?,
+             is_active = ?, updated_at = ?
+         WHERE id = ?`,
+        [
+          body.title !== void 0 ? sanitizeText(body.title.trim()) : existing.title,
+          body.sponsorName !== void 0 ? sanitizeText(body.sponsorName.trim()) : existing.sponsor_name,
+          body.description !== void 0 ? sanitizeText(body.description.trim()) : existing.description,
+          nextImage,
+          body.ctaLabel !== void 0 ? sanitizeText(body.ctaLabel.trim()) || "Learn More" : existing.cta_label,
+          body.targetUrl !== void 0 ? body.targetUrl.trim() : existing.target_url,
+          body.phone !== void 0 ? body.phone.trim() : existing.phone,
+          body.placement !== void 0 ? body.placement : existing.placement,
+          body.startDate !== void 0 ? body.startDate ? body.startDate.trim() : null : existing.start_date,
+          body.endDate !== void 0 ? body.endDate ? body.endDate.trim() : null : existing.end_date,
+          body.isActive !== void 0 ? body.isActive ? 1 : 0 : existing.is_active,
+          now,
+          id
+        ]
+      );
+      const updated = Database.get("SELECT * FROM sponsored_ads WHERE id = ?", [id]);
+      logAuditEvent(req.user.id, "admin", "SPONSORED_AD_UPDATED", "sponsored_ads", id, {
+        is_active: updated.is_active,
+        placement: updated.placement
+      });
+      res.json({ success: true, data: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+router22.delete("/:id", authenticateUser, requireRole("admin"), (req, res, next) => {
+  try {
+    const id = getParam(req, "id");
+    const existing = Database.get("SELECT id, title FROM sponsored_ads WHERE id = ?", [id]);
+    if (!existing) {
+      throw AppError.notFound("Sponsored ad not found.");
+    }
+    Database.run("DELETE FROM sponsored_ads WHERE id = ?", [id]);
+    logAuditEvent(req.user.id, "admin", "SPONSORED_AD_DELETED", "sponsored_ads", id, {
+      title: existing.title
+    });
+    res.json({ success: true, message: "Sponsored ad deleted." });
+  } catch (err) {
+    next(err);
+  }
+});
+var sponsoredAdRoutes_default = router22;
+
 // server/src/routes/index.ts
 init_database();
 init_turso();
 init_supabaseSync();
-var apiRouter = (0, import_express24.Router)();
+var apiRouter = (0, import_express25.Router)();
 apiRouter.get("/health", (req, res) => {
   res.json({
     status: "healthy",
@@ -99258,6 +99381,7 @@ apiRouter.use("/requirements", requirementRoutes_default);
 apiRouter.use("/negotiations", negotiationRoutes_default);
 apiRouter.use("/map", mapRoutes_default);
 apiRouter.use("/alerts", smartAlertRoutes_default);
+apiRouter.use("/sponsored-ads", sponsoredAdRoutes_default);
 var routes_default = apiRouter;
 
 // server/src/middleware/errorHandler.ts
@@ -99374,7 +99498,7 @@ function deviceBanMiddleware(req, res, next) {
 init_database();
 init_turso();
 init_supabaseSync();
-var app = (0, import_express25.default)();
+var app = (0, import_express26.default)();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(
@@ -99451,8 +99575,8 @@ app.use(
     credentials: true
   })
 );
-app.use(import_express25.default.json({ limit: "10mb" }));
-app.use(import_express25.default.urlencoded({ extended: true, limit: "10mb" }));
+app.use(import_express26.default.json({ limit: "10mb" }));
+app.use(import_express26.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use((0, import_cookie_parser.default)());
 app.use(sanitizeRequestInputs);
 app.use("/api", apiLimiter);
@@ -99460,7 +99584,7 @@ app.use("/api", deviceBanMiddleware);
 var activeUploadDir = process.env.VERCEL ? path6.join("/tmp", "uploads") : env.UPLOAD_DIR;
 app.use(
   "/uploads",
-  import_express25.default.static(activeUploadDir, {
+  import_express26.default.static(activeUploadDir, {
     setHeaders: (res) => {
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Content-Security-Policy", "default-src 'none'");
@@ -99470,7 +99594,7 @@ app.use(
 if (process.env.VERCEL) {
   app.use(
     "/uploads",
-    import_express25.default.static(env.UPLOAD_DIR, {
+    import_express26.default.static(env.UPLOAD_DIR, {
       setHeaders: (res) => {
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Content-Security-Policy", "default-src 'none'");
@@ -99482,7 +99606,9 @@ app.get("/health", (req, res) => {
   res.json({ status: "healthy", app: "HALDER Backend API" });
 });
 app.use("/api/v1", createSupabaseMiddleware(getDatabase));
-app.use("/api/v1", createTursoMiddleware(getDatabase));
+if (!isSupabaseEnabled()) {
+  app.use("/api/v1", createTursoMiddleware(getDatabase));
+}
 app.use("/api/v1", routes_default);
 app.use(errorHandler);
 
@@ -100800,6 +100926,25 @@ function runMigrations() {
       CREATE INDEX IF NOT EXISTS idx_messages_undelivered ON messages(conversation_id, sender_id, delivered_at);
       CREATE INDEX IF NOT EXISTS idx_conversations_last_msg ON conversations(last_message_at DESC, updated_at DESC);
       CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_source_key ON notifications(user_id, source_key) WHERE source_key IS NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS sponsored_ads (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        sponsor_name TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        image_url TEXT NOT NULL,
+        cta_label TEXT DEFAULT 'Learn More',
+        target_url TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        placement TEXT NOT NULL DEFAULT 'home_top' CHECK(placement IN ('home_top', 'feed_inline')),
+        start_date TEXT DEFAULT NULL,
+        end_date TEXT DEFAULT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_by TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_sponsored_ads_active ON sponsored_ads(is_active, placement);
     `);
     db.exec(`
       UPDATE conversations

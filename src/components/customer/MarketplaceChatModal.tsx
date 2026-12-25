@@ -78,6 +78,8 @@ const MarketplaceChatModalInner: React.FC = () => {
     chatConversations,
     products,
     currentUser,
+    isLoggedIn,
+    setIsLoginModalOpen,
     role,
     showToast,
     currentLocation,
@@ -647,14 +649,27 @@ const MarketplaceChatModalInner: React.FC = () => {
               <p className="font-semibold text-zinc-800 dark:text-zinc-200 text-xs max-w-xs">
                 {chatConversationError}
               </p>
-              <button
-                type="button"
-                onClick={retryOpenChat}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs inline-flex items-center gap-1.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t('chat.retry')}</span>
-              </button>
+              {!isLoggedIn ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsChatModalOpen(false);
+                    setIsLoginModalOpen(true);
+                  }}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs inline-flex items-center gap-1.5"
+                >
+                  <span>Sign In</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={retryOpenChat}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t('chat.retry')}</span>
+                </button>
+              )}
             </div>
           ) : (isOpeningChat && !activeConversationId) || (isLoadingHistory && messages.length === 0) ? (
             <ChatSkeleton count={5} />

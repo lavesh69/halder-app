@@ -104,8 +104,8 @@ export const MainApp: React.FC = () => {
     return <SplashScreen />;
   }
 
-  // Onboarding / Sign In (skip marketing carousel when navigating directly to /admin)
-  if (!hasSeenOnboarding && role !== 'admin') {
+  // Onboarding / Sign In (skip marketing carousel when navigating directly to /admin or /farmer)
+  if (!hasSeenOnboarding && role !== 'admin' && role !== 'farmer') {
     return <Onboarding />;
   }
 

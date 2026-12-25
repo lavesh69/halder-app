@@ -48,7 +48,7 @@ export const BottomNav: React.FC = () => {
     return null;
   }
 
-  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || 'farmer-1';
+  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || '';
   const farmerAdsCount = products.filter(
     (p) => (p.farmerId === currentUserId || (currentUser?.name && p.farmerName === currentUser.name)) && p.isAvailable !== false
   ).length;

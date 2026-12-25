@@ -163,6 +163,10 @@ export class FinanceController {
         throw AppError.badRequest('Valid farmerId and positive withdrawal amount are required');
       }
 
+      if (req.user?.role !== 'admin' && req.user?.farmerProfileId !== farmerId) {
+        throw AppError.forbidden('You are not authorized to withdraw funds for this farmer account.');
+      }
+
       // Check min withdrawal threshold
       const minSetting = Database.get<any>("SELECT value FROM platform_settings WHERE key = 'min_withdrawal_amount'");
       const minAmount = minSetting ? Number(minSetting.value) : 100.0;
@@ -170,11 +174,29 @@ export class FinanceController {
         throw AppError.badRequest(`Minimum withdrawal amount is ₹${minAmount}`);
       }
 
-      const payoutId = 'payout-' + Date.now();
-      const now = new Date().toISOString();
       const numAmount = Number(amount);
+      const payoutId = `payout-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+      const now = new Date().toISOString();
 
       Database.transaction(() => {
+        const salesRow = Database.get<any>(
+          `SELECT COALESCE(SUM(subtotal), 0) as gross
+           FROM orders
+           WHERE farmer_id = ? AND order_status = 'delivered'`,
+          [farmerId]
+        );
+        const paidOutRow = Database.get<any>(
+          `SELECT COALESCE(SUM(net_amount), 0) as withdrawn
+           FROM payout_records
+           WHERE farmer_id = ? AND status IN ('pending', 'processed')`,
+          [farmerId]
+        );
+        const netLifetime = Math.round(((salesRow?.gross || 0) * 0.95) * 100) / 100;
+        const available = Math.max(0, Math.round((netLifetime - (paidOutRow?.withdrawn || 0)) * 100) / 100);
+        if (numAmount > available) {
+          throw AppError.badRequest(`Insufficient available balance. Available: ₹${available}, Requested: ₹${numAmount}`);
+        }
+
         // Record payout
         Database.run(
           `INSERT INTO payout_records (
@@ -189,15 +211,16 @@ export class FinanceController {
         );
 
         // Record in financial transactions ledger
-        const txnId = 'txn-' + Date.now();
+        const txnId = `txn-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+        const balanceAfter = Math.max(0, Math.round((available - numAmount) * 100) / 100);
         Database.run(
           `INSERT INTO financial_transactions (
             id, transaction_ref, type, reference_id, farmer_id,
             debit_amount, credit_amount, balance_after, description, status, created_at
-          ) VALUES (?, ?, 'farmer_payout', ?, ?, ?, 0, 0, ?, 'completed', ?)`,
+          ) VALUES (?, ?, 'farmer_payout', ?, ?, ?, 0, ?, ?, 'completed', ?)`,
           [
-            txnId, 'TXN-OUT-' + Date.now(), payoutId, farmerId,
-            numAmount, `Settlement payout transfer via ${payoutMethod || 'UPI'} to farmer`,
+            txnId, `TXN-OUT-${Date.now()}-${Math.floor(Math.random() * 100000)}`, payoutId, farmerId,
+            numAmount, balanceAfter, `Settlement payout transfer via ${payoutMethod || 'UPI'} to farmer`,
             now
           ]
         );

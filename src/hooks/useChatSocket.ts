@@ -595,10 +595,10 @@ export function useChatSocket({
             case 'read': {
               const convId = data?.conversationId;
               const readAt = data?.readAt || new Date().toISOString();
-              if (convId && convId === activeConvIdRef.current) {
+              if (convId && convId === activeConvIdRef.current && data?.userId && data.userId !== currentUserIdRef.current) {
                 applyMergedMessages(convId, (prev) =>
                   prev.map((m) =>
-                    m.senderId === currentUserIdRef.current || data.userId !== m.senderId
+                    m.senderId === currentUserIdRef.current && m.senderId !== data.userId
                       ? {
                           ...m,
                           status: 'read',

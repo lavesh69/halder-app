@@ -55,7 +55,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
 
   const handleQuickCall = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const phone = product.farmerPhone || farmer?.phone || '';
+    const phone = product.showPhoneNumber === false ? '' : (product.farmerPhone || farmer?.phone || '');
     if (!phone) {
       showToast('Please sign in or use Chat to contact this seller directly.', 'info');
       handleQuickChat(e);
@@ -68,7 +68,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
   const handleQuickChat = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (farmer) {
-      openFarmerChat(farmer, `Namaste ${product.farmerName} ji! I saw your "${product.name}" on HALDHAR.`);
+      openFarmerChat(farmer, `Namaste ${product.farmerName} ji! I saw your "${product.name}" on HALDHAR.`, product.id);
     } else {
       setSelectedProduct(product);
     }

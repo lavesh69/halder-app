@@ -19,7 +19,9 @@ export class FarmerController {
 
   static async getProfile(req: Request, res: Response, next: NextFunction) {
     try {
-      const profile = FarmerService.getProfile(getParam(req, 'id'));
+      const farmerId = getParam(req, 'id');
+      const isPrivileged = req.user?.role === 'admin' || req.user?.farmerProfileId === farmerId;
+      const profile = FarmerService.getProfile(farmerId, isPrivileged);
       res.json({
         success: true,
         data: profile,

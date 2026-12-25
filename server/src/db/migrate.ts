@@ -537,6 +537,25 @@ export function runMigrations() {
       CREATE INDEX IF NOT EXISTS idx_messages_undelivered ON messages(conversation_id, sender_id, delivered_at);
       CREATE INDEX IF NOT EXISTS idx_conversations_last_msg ON conversations(last_message_at DESC, updated_at DESC);
       CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_source_key ON notifications(user_id, source_key) WHERE source_key IS NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS sponsored_ads (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        sponsor_name TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        image_url TEXT NOT NULL,
+        cta_label TEXT DEFAULT 'Learn More',
+        target_url TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        placement TEXT NOT NULL DEFAULT 'home_top' CHECK(placement IN ('home_top', 'feed_inline')),
+        start_date TEXT DEFAULT NULL,
+        end_date TEXT DEFAULT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_by TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_sponsored_ads_active ON sponsored_ads(is_active, placement);
     `);
 
     // Backfill non-destructively for pre-existing conversations and messages

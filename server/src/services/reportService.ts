@@ -29,11 +29,27 @@ export class ReportService {
       }
     }
 
-    const id = 'ticket-' + Date.now();
+    const id = `ticket-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     const now = new Date().toISOString();
     const cleanReason = sanitizeText(data.reason);
     const cleanDesc = data.description ? sanitizeText(data.description) : null;
-    const cleanCategory = data.category || 'general';
+    const VALID_CATEGORIES = new Set([
+      'general',
+      'quality_issue',
+      'delivery_delay',
+      'damaged_goods',
+      'billing_dispute',
+      'middleman_complaint',
+    ]);
+    const rawCategory = (data.category as string | undefined) || 'general';
+    const mappedCategory = rawCategory === 'logistics' ? 'delivery_delay' : rawCategory;
+    if (!VALID_CATEGORIES.has(mappedCategory)) {
+      throw AppError.badRequest(
+        `Invalid report category "${rawCategory}". Allowed: ${Array.from(VALID_CATEGORIES).join(', ')}`,
+        'INVALID_REPORT_CATEGORY'
+      );
+    }
+    const cleanCategory = mappedCategory as NonNullable<CreateReportInput['category']>;
     const cleanPriority = data.priority || 'medium';
     const cleanEvidence = data.evidenceUrl ? sanitizeText(data.evidenceUrl) : '';
 

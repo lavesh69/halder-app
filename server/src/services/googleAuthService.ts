@@ -265,6 +265,12 @@ export class GoogleAuthService {
           [existingIdentity.user_id]
         );
         if (user) {
+          if (user.role === 'admin') {
+            throw AppError.forbidden('Administrative accounts cannot sign in via Google.', 'ADMIN_GOOGLE_BLOCKED');
+          }
+          if (user.status === 'suspended') {
+            throw AppError.forbidden('Your account has been suspended.', 'ACCOUNT_SUSPENDED');
+          }
           const token = CryptoUtil.generateToken({
             userId: user.id,
             role: user.role,
@@ -279,6 +285,12 @@ export class GoogleAuthService {
         [googleUser.email]
       );
       if (existingUser) {
+        if (existingUser.role === 'admin') {
+          throw AppError.forbidden('Administrative accounts cannot sign in via Google.', 'ADMIN_GOOGLE_BLOCKED');
+        }
+        if (existingUser.status === 'suspended') {
+          throw AppError.forbidden('Your account has been suspended.', 'ACCOUNT_SUSPENDED');
+        }
         const token = CryptoUtil.generateToken({
           userId: existingUser.id,
           role: existingUser.role,

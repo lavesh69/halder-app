@@ -66,8 +66,9 @@ export const FarmerProfileView: React.FC = () => {
   const loadKyc = useCallback(async () => {
     try {
       const res = await ApiClient.getFarmerKYC(farmerId);
-      if (res?.data) {
-        setKycData(res.data);
+      const kyc = res?.data || res;
+      if (kyc && typeof kyc === 'object') {
+        setKycData(kyc);
         return;
       }
     } catch {}

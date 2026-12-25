@@ -40,11 +40,19 @@ import {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [role, setRoleState] = useState<Role>(() => {
-    if (
-      typeof window !== 'undefined' &&
-      (window.location.pathname.startsWith('/admin') || window.location.search.includes('role=admin'))
-    ) {
-      return 'admin';
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+      const params = new URLSearchParams(window.location.search);
+      const queryRole = params.get('role');
+      if (path.startsWith('/admin') || queryRole === 'admin') {
+        return 'admin';
+      }
+      if (path.startsWith('/farmer') || queryRole === 'farmer') {
+        return 'farmer';
+      }
+      if (path.startsWith('/buyer') || queryRole === 'buyer' || queryRole === 'customer') {
+        return 'customer';
+      }
     }
     return (localStorage.getItem('halder-role') as Role) || 'customer';
   });
@@ -487,20 +495,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (farmRes?.length > 0) {
         setFarmers(farmRes.map((f: any) => ({
           id: f.id,
+          user_id: f.user_id || '',
+          halder_id: f.halder_id,
           name: f.name,
+          phone: f.phone || '',
+          farm_name: f.farm_name,
           farmName: f.farm_name,
           location: f.location,
           city: f.city,
+          latitude: Number(f.latitude) || 0,
+          longitude: Number(f.longitude) || 0,
           distanceKm: 2.3,
-          rating: f.rating,
-          totalOrders: f.total_orders,
-          totalListingsCount: f.total_listings_count,
-          responseRate: f.response_rate,
-          joinedYear: f.joined_year,
+          rating: Number(f.rating) || 0,
+          reviews_count: Number(f.reviews_count) || 0,
+          reviewsCount: Number(f.reviews_count) || 0,
+          total_orders: Number(f.total_orders) || 0,
+          totalOrders: Number(f.total_orders) || 0,
+          total_listings_count: Number(f.total_listings_count) || 0,
+          totalListingsCount: Number(f.total_listings_count) || 0,
+          response_rate: Number(f.response_rate) || 0,
+          responseRate: Number(f.response_rate) || 0,
+          joined_year: Number(f.joined_year) || new Date().getFullYear(),
+          joinedYear: Number(f.joined_year) || new Date().getFullYear(),
           avatar: f.avatar,
+          cover_image: f.cover_image,
           coverImage: f.cover_image,
+          verification_status: f.verification_status,
           verificationStatus: f.verification_status,
-          description: f.description,
+          verified: f.verification_status === 'verified',
+          description: f.description || '',
+          bio: f.description || '',
+          badges: Array.isArray(f.badges) ? f.badges : (f.verification_status === 'verified' ? ['Verified Farmer'] : []),
+          created_at: f.created_at || '',
         })));
       }
     } catch {}
@@ -658,13 +684,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { isMounted = false; };
   }, [refreshProducts]);
 
-  const showToast = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
+  const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'success') => {
     const id = Date.now().toString();
     setToast({ id, message, type });
     setTimeout(() => {
       setToast((current: ToastInfo | null) => (current?.id === id ? null : current));
     }, 2800);
-  };
+  }, []);
 
   const setRole = (newRole: Role) => {
     // Profile Lock: A logged-in user is strictly locked to their account role
@@ -800,23 +826,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Account created as ${newRole}!`);
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     ApiClient.clearToken();
     ApiClient.request('/auth/logout', { method: 'POST' }).catch(() => {});
     localStorage.removeItem('halder-onboarded');
     localStorage.removeItem('halder-loggedin');
     localStorage.removeItem('halder-auth-token');
     localStorage.removeItem('halder-current-user-v2');
+    localStorage.removeItem('halder-orders-v2');
+    localStorage.removeItem('halder-notifications-v2');
+    localStorage.removeItem('halder-favorites');
+    localStorage.removeItem('halder-customer-profile-cache');
+    localStorage.removeItem('halder-farmer-profile-cache');
+    localStorage.removeItem('halder_saved_addresses');
     setCurrentUser(null);
+    setChatConversations([]);
+    setUnreadChatCount(0);
+    setNotifications([]);
+    setOrders([]);
+    setFavorites([]);
+    setSelectedProduct(null);
+    setSelectedFarmer(null);
+    setEditingListing(null);
     setRoleState('customer');
     setIsLoggedIn(false);
     setHasSeenOnboarding(false);
     setCustomerTab('home');
     setFarmerTab('dashboard');
     setAdminTab('overview');
-    setIsLoginModalOpen(true);
-    showToast('Logged out of HALDER.', 'info');
-  };
+    setIsLoginModalOpen(false);
+    showToast('Logged out of HALDHAR.', 'info');
+  }, [showToast]);
+
+  useEffect(() => {
+    const onAuthExpired = () => {
+      logout();
+      showToast('Session expired. Please sign in again.', 'error');
+    };
+    window.addEventListener('halder:auth-expired', onAuthExpired);
+    return () => window.removeEventListener('halder:auth-expired', onAuthExpired);
+  }, [logout, showToast]);
 
   const toggleUserStatus = (userId: string) => {
     setUsers((prev) =>

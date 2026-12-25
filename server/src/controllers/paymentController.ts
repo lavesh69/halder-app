@@ -23,9 +23,16 @@ export class PaymentController {
 
   static async getFarmerPayouts(req: Request, res: Response, next: NextFunction) {
     try {
-      const farmerId = (req.query.farmerId as string) || req.user?.farmerProfileId;
+      const requestedId = req.query.farmerId as string | undefined;
+      const farmerId = requestedId || req.user?.farmerProfileId;
       if (!farmerId) {
         return res.status(400).json({ success: false, error: { message: 'Farmer ID required' } });
+      }
+      if (req.user?.role !== 'admin' && req.user?.farmerProfileId !== farmerId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'You are not authorized to view another farmer\'s payouts.' },
+        });
       }
       const summary = PaymentService.getFarmerPayoutSummary(farmerId);
       res.status(200).json({ success: true, data: summary });
@@ -36,7 +43,15 @@ export class PaymentController {
 
   static async requestPayout(req: Request, res: Response, next: NextFunction) {
     try {
-      const farmerId = req.user?.farmerProfileId || req.body.farmerId;
+      const farmerId = req.user?.role === 'admin'
+        ? (req.body.farmerId || req.user?.farmerProfileId)
+        : req.user?.farmerProfileId;
+      if (!farmerId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Valid farmer profile required for payout request.' },
+        });
+      }
       const { amount, upiOrBank } = req.body;
       const result = PaymentService.requestFarmerPayout(farmerId, amount, upiOrBank);
       res.status(200).json({ success: true, data: result });

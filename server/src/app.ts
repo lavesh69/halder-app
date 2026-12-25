@@ -11,7 +11,7 @@ import { sanitizeRequestInputs } from './middleware/sanitizeMiddleware';
 import { deviceBanMiddleware } from './middleware/deviceBanMiddleware';
 import { getDatabase } from './db/database';
 import { createTursoMiddleware } from './db/turso';
-import { createSupabaseMiddleware } from './db/supabaseSync';
+import { createSupabaseMiddleware, isSupabaseEnabled } from './db/supabaseSync';
 
 export const app = express();
 app.disable('x-powered-by'); // Prevent server technology fingerprinting
@@ -142,7 +142,9 @@ app.get('/health', (req, res) => {
 
 // Sync & Write-Through Middleware for Cloud DBs (Supabase Postgres / Turso SQLite; no-op on local SQLite)
 app.use('/api/v1', createSupabaseMiddleware(getDatabase));
-app.use('/api/v1', createTursoMiddleware(getDatabase));
+if (!isSupabaseEnabled()) {
+  app.use('/api/v1', createTursoMiddleware(getDatabase));
+}
 
 // Mount Versioned API
 app.use('/api/v1', apiRouter);

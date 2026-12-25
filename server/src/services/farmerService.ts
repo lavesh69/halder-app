@@ -3,14 +3,22 @@ import { Database } from '../db/database';
 import { AppError } from '../utils/errors';
 import { sanitizeText } from '../utils/sanitize';
 import { StorageService } from './storageService';
+import { NotificationService } from './notificationService';
 
 export class FarmerService {
-  static getProfile(farmerId: string) {
+  static getProfile(farmerId: string, includePrivate = false) {
     const farmer = Database.get<any>(
-      `SELECT f.*, u.name, u.phone, u.email
-       FROM farmer_profiles f
-       JOIN users u ON f.user_id = u.id
-       WHERE f.id = ?`,
+      includePrivate
+        ? `SELECT f.*, u.name, u.phone, u.email
+           FROM farmer_profiles f
+           JOIN users u ON f.user_id = u.id
+           WHERE f.id = ?`
+        : `SELECT f.id, f.user_id, f.farm_name, f.description, f.location, f.city, f.latitude, f.longitude,
+                  f.verification_status, f.rating, f.total_orders, f.total_listings_count, f.response_rate,
+                  f.joined_year, f.avatar, f.cover_image, f.created_at, f.updated_at, u.name
+           FROM farmer_profiles f
+           JOIN users u ON f.user_id = u.id
+           WHERE f.id = ?`,
       [farmerId]
     );
 
@@ -285,41 +293,35 @@ export class FarmerService {
       throw AppError.badRequest('Withdrawal amount must be greater than 0.');
     }
 
-    const earnings = this.getEarnings(farmerId);
-    if (input.amount > earnings.availableBalance) {
-      throw AppError.badRequest(`Insufficient balance. Available: ₹${earnings.availableBalance}, Requested: ₹${input.amount}`);
-    }
-
-    if (!earnings.bankDetails.isConfigured) {
-      throw AppError.badRequest('Please configure your Bank Account or UPI ID before requesting a payout.');
-    }
-
     const id = `pay-${uuidv4()}`;
     const now = new Date().toISOString();
     const ref = `SETTLE-HLD-${Math.floor(100000 + Math.random() * 900000)}`;
-    const method = input.method || (earnings.bankDetails.upiId ? 'upi' : 'bank_transfer');
+    let method: 'upi' | 'bank_transfer' = 'upi';
+    let remainingBalance = 0;
 
-    Database.run(
-      `INSERT INTO payout_records (
-        id, farmer_id, order_id, gross_amount, platform_fee, net_amount,
-        status, payout_method, payout_reference, created_at, processed_at
-      ) VALUES (?, ?, NULL, ?, 0, ?, 'processed', ?, ?, ?, ?)`,
-      [
-        id,
-        farmerId,
-        input.amount,
-        input.amount,
-        method,
-        ref,
-        now,
-        now,
-      ]
-    );
+    Database.transaction(() => {
+      const earnings = this.getEarnings(farmerId);
+      if (input.amount > earnings.availableBalance) {
+        throw AppError.badRequest(`Insufficient balance. Available: ₹${earnings.availableBalance}, Requested: ₹${input.amount}`);
+      }
+      if (!earnings.bankDetails.isConfigured) {
+        throw AppError.badRequest('Please configure your Bank Account or UPI ID before requesting a payout.');
+      }
+      method = input.method || (earnings.bankDetails.upiId ? 'upi' : 'bank_transfer');
+      remainingBalance = Number((earnings.availableBalance - input.amount).toFixed(2));
+
+      Database.run(
+        `INSERT INTO payout_records (
+          id, farmer_id, order_id, gross_amount, platform_fee, net_amount,
+          status, payout_method, payout_reference, created_at, processed_at
+        ) VALUES (?, ?, NULL, ?, 0, ?, 'processed', ?, ?, ?, ?)`,
+        [id, farmerId, input.amount, input.amount, method, ref, now, now]
+      );
+    });
 
     try {
       const farmerProfile = Database.get<any>('SELECT user_id FROM farmer_profiles WHERE id = ?', [farmerId]);
       if (farmerProfile) {
-        const { NotificationService } = require('./notificationService');
         NotificationService.createAndPush({
           userId: farmerProfile.user_id,
           recipientRole: 'farmer',
@@ -339,7 +341,7 @@ export class FarmerService {
       payoutMethod: method,
       reference: ref,
       createdAt: now,
-      availableBalance: Number((earnings.availableBalance - input.amount).toFixed(2)),
+      availableBalance: remainingBalance,
     };
   }
 

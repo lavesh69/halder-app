@@ -255,22 +255,7 @@ export class ChatService {
       customerId = targetUser.id;
       farmerProfileId = initiatorFp.id;
     } else {
-      // Neither has a farmer_profiles row yet, but targetUser is a verified real row in `users`
-      // Create a minimal unverified seller link referencing ONLY existing targetUser DB identity
-      const newFpId = `farmer-${targetUser.id.replace(/^user-/, '')}`;
-      const now = new Date().toISOString();
-      Database.run(
-        `INSERT OR IGNORE INTO farmer_profiles (
-          id, user_id, farm_name, description, location, city, verification_status, rating, created_at, updated_at
-        ) VALUES (?, ?, ?, '', '', '', 'pending', 5.0, ?, ?)`,
-        [newFpId, targetUser.id, targetUser.name, now, now]
-      );
-      const createdFp = Database.get<any>('SELECT * FROM farmer_profiles WHERE user_id = ?', [targetUser.id]);
-      if (!createdFp) {
-        throw AppError.notFound('Target seller profile could not be resolved.');
-      }
-      customerId = initiatorUser.id;
-      farmerProfileId = createdFp.id;
+      throw AppError.badRequest('Direct chat is available with registered farmer/seller accounts only.', 'SELLER_PROFILE_REQUIRED');
     }
 
     let conv = Database.get<any>(
@@ -835,6 +820,7 @@ export class ChatService {
         `UPDATE messages SET deleted_at = ?, message = '', attachments_json = NULL WHERE id = ?`,
         [now, messageId]
       );
+      Database.run(`DELETE FROM chat_attachments WHERE message_id = ?`, [messageId]);
       Database.run('UPDATE conversations SET updated_at = ? WHERE id = ?', [now, conversationId]);
     }
 

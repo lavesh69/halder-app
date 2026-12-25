@@ -6,6 +6,7 @@ import { PushNotificationClient } from '../../services/pushNotificationClient';
 import { AdminBackendDataView } from './AdminBackendDataView';
 import { AdminDeviceBansTab } from './AdminDeviceBansTab';
 import { AdminKycViewerModal } from './AdminKycViewerModal';
+import { AdminSponsoredAdsTab } from './AdminSponsoredAdsTab';
 import { Role, User } from '../../types';
 import confetti from 'canvas-confetti';
 import {
@@ -23,6 +24,7 @@ import {
   Copy,
   Bell,
   FileText,
+  Sparkles,
   AlertCircle,
   Phone,
   MessageCircle,
@@ -250,9 +252,9 @@ export const AdminDashboard: React.FC = () => {
         ApiClient.getAuditLogs().catch(() => null),
         ApiClient.getAdminReports().catch(() => null),
       ]);
-      if (kycRes?.data) setPendingKyc(kycRes.data);
-      if (killRes?.data) setKillSwitchStates(killRes.data);
-      if (auditRes?.data) setAuditLogs(auditRes.data);
+      if (kycRes) setPendingKyc(Array.isArray(kycRes) ? kycRes : (kycRes?.data || []));
+      if (killRes) setKillSwitchStates(killRes?.data || killRes);
+      if (auditRes) setAuditLogs(Array.isArray(auditRes) ? auditRes : (auditRes?.data || []));
       if (Array.isArray(repRes)) setServerReports(repRes);
     } catch (e: any) {
       console.warn('[AdminDashboard] Server data refresh warning:', e.message);
@@ -474,7 +476,7 @@ export const AdminDashboard: React.FC = () => {
     const rows = filteredAuditLogs.map((l) => [
       `"${l.id}"`,
       `"${l.action}"`,
-      `"${l.target_table}"`,
+      `"${l.target_type || l.target_table || ''}"`,
       `"${l.target_id || ''}"`,
       `"${l.actor_id || ''}"`,
       `"${(typeof l.details === 'string' ? l.details : JSON.stringify(l.details || {})).replace(/"/g, '""')}"`,
@@ -500,7 +502,7 @@ export const AdminDashboard: React.FC = () => {
       const q = farmerSearch.toLowerCase().trim();
       return (
         f.name.toLowerCase().includes(q) ||
-        f.farm_name.toLowerCase().includes(q) ||
+        (f.farm_name || f.farmName || '').toLowerCase().includes(q) ||
         f.location.toLowerCase().includes(q) ||
         (f.phone && f.phone.includes(q))
       );
@@ -533,7 +535,7 @@ export const AdminDashboard: React.FC = () => {
     const q = auditSearch.toLowerCase().trim();
     return (
       log.action?.toLowerCase().includes(q) ||
-      log.target_table?.toLowerCase().includes(q) ||
+      (log.target_type || log.target_table || '').toLowerCase().includes(q) ||
       log.target_id?.toLowerCase().includes(q) ||
       log.actor_id?.toLowerCase().includes(q)
     );
@@ -638,6 +640,7 @@ export const AdminDashboard: React.FC = () => {
           { id: 'users', label: 'Users & Roles', icon: Users, badge: totalUsersCount },
           { id: 'verification', label: 'Farmer KYC Review', icon: ShieldCheck, badge: pendingFarmersCount || undefined, alert: pendingFarmersCount > 0 },
           { id: 'products', label: 'Listings Moderation', icon: ShoppingBag, badge: products.length },
+          { id: 'sponsored-ads', label: 'Sponsored Ads', icon: Sparkles },
           { id: 'reports', label: 'Reports & Complaints', icon: ShieldAlert, badge: serverReports.filter((r) => r.status === 'open' || r.status === 'pending').length || undefined, alert: serverReports.some((r) => r.status === 'open' || r.status === 'pending') },
           { id: 'categories', label: 'Categories Taxonomy', icon: Layers, badge: categories.length },
           { id: 'audit', label: 'System Audit Logs', icon: Activity, badge: auditLogs.length || undefined },
@@ -1481,7 +1484,7 @@ export const AdminDashboard: React.FC = () => {
                           {isVerified && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
                         </div>
                         <p className="text-xs text-emerald-700 dark:text-emerald-400 font-bold truncate">
-                          {farmer.farm_name} • 📍 {farmer.location}
+                          {farmer.farm_name || farmer.farmName} • 📍 {farmer.location}
                         </p>
                         <p className="text-[11px] text-zinc-500">
                           ★ {farmer.rating} • {farmer.total_orders} orders done • {farmer.response_rate}% response
@@ -1776,6 +1779,10 @@ export const AdminDashboard: React.FC = () => {
       {/* ========================================================================= */}
       {/* SECTION 5B: USER REPORTS & AD FRAUD MODERATION */}
       {/* ========================================================================= */}
+      {activeTab === 'sponsored-ads' && (
+        <AdminSponsoredAdsTab showToast={showToast} />
+      )}
+
       {activeTab === 'reports' && (
         <div className="p-5 bg-white dark:bg-[#181F1A] rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-soft space-y-6 animate-fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
@@ -2093,7 +2100,7 @@ export const AdminDashboard: React.FC = () => {
                         {log.action}
                       </span>
                       <span className="font-bold text-zinc-900 dark:text-white text-xs">
-                        Target: {log.target_table} ({log.target_id})
+                        Target: {log.target_type || log.target_table} ({log.target_id})
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-500 mt-0.5 font-mono">

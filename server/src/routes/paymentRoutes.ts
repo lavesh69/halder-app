@@ -1,6 +1,6 @@
 ﻿import { Router } from 'express';
 import { PaymentController } from '../controllers/paymentController';
-import { authenticateUser, optionalAuth } from '../middleware/auth';
+import { authenticateUser } from '../middleware/auth';
 import { requireFarmer } from '../middleware/rbac';
 import { validateBody } from '../middleware/validate';
 import { z } from 'zod';
@@ -39,7 +39,7 @@ paymentRoutes.use('/paytm', (req, res) => {
 // Google Pay: Initiate Payment
 paymentRoutes.post(
   '/gpay/initiate',
-  optionalAuth,
+  authenticateUser,
   validateBody(
     z.object({
       amount: z.number().positive(),
@@ -56,7 +56,7 @@ paymentRoutes.post(
 // Google Pay: Verify Payment
 paymentRoutes.post(
   '/gpay/verify',
-  optionalAuth,
+  authenticateUser,
   validateBody(
     z.object({
       orderId: z.string(),

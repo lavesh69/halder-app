@@ -69,11 +69,12 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
   const loadStatus = useCallback(async () => {
     try {
       const res = await ApiClient.getFarmerKYC(farmerId);
-      if (res?.data) {
-        setStatusData(res.data);
-        if (res.data.documentType) setDocType(res.data.documentType);
-        if (res.data.rawDocumentNumber) setDocNumber(res.data.rawDocumentNumber);
-        if (res.data.documentUrl) setDocUrl(res.data.documentUrl);
+      const kyc = res?.data || res;
+      if (kyc && typeof kyc === 'object') {
+        setStatusData(kyc);
+        if (kyc.documentType) setDocType(kyc.documentType);
+        if (kyc.rawDocumentNumber) setDocNumber(kyc.rawDocumentNumber);
+        if (kyc.documentUrl) setDocUrl(kyc.documentUrl);
       }
     } catch {
       // Ignore initial load error if new profile

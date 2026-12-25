@@ -182,19 +182,12 @@ export class AdminService {
     Database.run(`DELETE FROM banned_devices WHERE device_id LIKE 'test-%'`);
 
     const testPatterns = [
-      'Ramesh Negi %',
-      'Rohit Verma %',
       'Storage Test Farmer%',
       'Live Kisan Test%',
       '%test%@test.com',
       '%test_chat%',
       '%farmer_test_%',
       'buyer_test_%',
-      'Ramesh Singh%',
-      'Kishore Singh%',
-      'Suresh Chandra%',
-      'Vikas Rawat%',
-      'Balwant Singh Negi%',
     ];
 
     let totalDeleted = 0;
@@ -211,7 +204,7 @@ export class AdminService {
     }
 
     const res2 = Database.run(
-      `DELETE FROM users WHERE (email LIKE '%1795%' OR email LIKE 'ramesh_%@gmail.com' OR email LIKE '%@test.com') AND id NOT IN ('user-admin-1', 'user-cust-1', 'user-farm-1', 'user-farm-2', 'user-farm-3', 'user-del-1')`
+      `DELETE FROM users WHERE email LIKE '%@test.com' AND id NOT IN ('user-admin-1', 'user-cust-1', 'user-farm-1', 'user-farm-2', 'user-farm-3', 'user-del-1')`
     );
     totalDeleted += Number(res2.changes);
 

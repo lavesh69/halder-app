@@ -172,7 +172,12 @@ export const FarmerSellerProfileModal: React.FC = () => {
               Trust & Badges
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {selectedFarmer.badges.map((b, idx) => (
+              {(selectedFarmer.badges && selectedFarmer.badges.length > 0
+                ? selectedFarmer.badges
+                : selectedFarmer.verified || selectedFarmer.verification_status === 'verified'
+                ? ['Verified Farmer']
+                : ['Local Seller']
+              ).map((b, idx) => (
                 <span
                   key={idx}
                   className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50"
@@ -190,7 +195,7 @@ export const FarmerSellerProfileModal: React.FC = () => {
               About the Farm & Harvest
             </span>
             <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
-              {selectedFarmer.bio}
+              {selectedFarmer.bio || selectedFarmer.description || 'Direct farm seller on HALDHAR.'}
             </p>
           </div>
 

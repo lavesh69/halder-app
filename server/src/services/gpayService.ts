@@ -79,18 +79,21 @@ export class GPayService {
       throw AppError.badRequest('A valid orderId is required for GPay verification.');
     }
 
-    const escapedForLike = cleanOrderId.replace(/[\\%_]/g, '\\$&');
     const order = Database.get<any>(
-      `SELECT id, customer_id, payment_status FROM orders WHERE id = ? OR notes LIKE ? ESCAPE '\\' LIMIT 1`,
-      [cleanOrderId, `%${escapedForLike}%`]
+      `SELECT id, customer_id, payment_status, order_status FROM orders WHERE id = ? LIMIT 1`,
+      [cleanOrderId]
     );
 
     if (!order) {
       throw AppError.notFound('Matching order not found for Google Pay verification.');
     }
 
-    if (actor && actor.role !== 'admin' && order.customer_id !== actor.id) {
+    if (!actor || (actor.role !== 'admin' && order.customer_id !== actor.id)) {
       throw AppError.forbidden('You are not authorized to verify payment for this order.');
+    }
+
+    if (['cancelled', 'rejected', 'refunded'].includes(order.order_status)) {
+      throw AppError.badRequest('Cannot mark a cancelled, rejected, or refunded order as paid.');
     }
 
     Database.run(

@@ -212,8 +212,15 @@ async function runMultiGatewaySuite() {
     console.log('\n--- TIER 4: Google Pay (GPay) UPI Intent Generation ---');
 
     try {
+      const customer = Database.query<any>(`SELECT id, email FROM users WHERE role = 'customer' LIMIT 1`)[0];
+      const gpayAuthToken = CryptoUtil.generateToken({
+        userId: customer.id,
+        role: 'customer',
+        email: customer.email || 'customer@test.com',
+      });
       const gpayRes = await makeRequest('/api/v1/payments/gpay/initiate', {
         method: 'POST',
+        headers: { Authorization: `Bearer ${gpayAuthToken}` },
         body: {
           amount: 520,
           customerMobile: '9876543210',
@@ -234,8 +241,15 @@ async function runMultiGatewaySuite() {
     }
 
     try {
+      const customer = Database.query<any>(`SELECT id, email FROM users WHERE role = 'customer' LIMIT 1`)[0];
+      const gpayAuthToken = CryptoUtil.generateToken({
+        userId: customer.id,
+        role: 'customer',
+        email: customer.email || 'customer@test.com',
+      });
       const zeroGPay = await makeRequest('/api/v1/payments/gpay/initiate', {
         method: 'POST',
+        headers: { Authorization: `Bearer ${gpayAuthToken}` },
         body: { amount: 0 },
       });
       assert.strictEqual(zeroGPay.status, 400);
@@ -276,8 +290,14 @@ async function runMultiGatewaySuite() {
         ]
       );
 
+      const gpayAuthToken = CryptoUtil.generateToken({
+        userId: customer.id,
+        role: 'customer',
+        email: customer.email || 'customer@test.com',
+      });
       const verifyRes = await makeRequest('/api/v1/payments/gpay/verify', {
         method: 'POST',
+        headers: { Authorization: `Bearer ${gpayAuthToken}` },
         body: {
           orderId: gpayOrderId,
           txnRef: 'GPAY-REF-CONFIRMED',

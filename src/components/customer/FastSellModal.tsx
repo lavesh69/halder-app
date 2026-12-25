@@ -144,6 +144,7 @@ export const FastSellModal: React.FC = () => {
         setFarmLocation(editingListing.location || currentLocation || 'Farm Location');
         setPickupAvailable(editingListing.pickupAvailable ?? true);
         setFarmerDeliveryAvailable(editingListing.farmerDeliveryAvailable ?? true);
+        setShowPhoneNumber(editingListing.showPhoneNumber !== false);
         const existingPhotos =
           editingListing.images && editingListing.images.length > 0
             ? editingListing.images
@@ -175,6 +176,7 @@ export const FastSellModal: React.FC = () => {
         setFarmLocation((currentUser as any)?.location || currentLocation || 'Local Farm');
         setPickupAvailable(true);
         setFarmerDeliveryAvailable(true);
+        setShowPhoneNumber(true);
         setUploadedPhotos([]);
         setStep(1);
       }

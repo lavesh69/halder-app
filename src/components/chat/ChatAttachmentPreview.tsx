@@ -18,7 +18,7 @@ function formatFileSize(bytes: number): string {
 export const ChatAttachmentPreview: React.FC<ChatAttachmentPreviewProps> = ({ attachment, isMine }) => {
   const isImage = Boolean(attachment.isImage || attachment.mimeType?.startsWith('image/'));
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(isImage);
+  const [isLoading, setIsLoading] = useState<boolean>(isImage && Boolean(attachment.url));
   const [hasError, setHasError] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);

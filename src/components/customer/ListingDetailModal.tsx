@@ -78,7 +78,7 @@ export const ListingDetailModal: React.FC = () => {
     .filter((p) => p.id !== selectedProduct.id && (p.category === selectedProduct.category || p.distanceKm <= 15))
     .slice(0, 5);
 
-  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || 'farmer-1';
+  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || '';
   const isOwner = selectedProduct.farmerId === currentUserId || (currentUser?.name && selectedProduct.farmerName === currentUser.name);
 
 
@@ -105,7 +105,7 @@ export const ListingDetailModal: React.FC = () => {
     : [selectedProduct.image];
 
   const handleOpenWhatsApp = () => {
-    const rawPhone = selectedProduct.farmerPhone || farmer?.phone || '';
+    const rawPhone = selectedProduct.showPhoneNumber === false ? '' : (selectedProduct.farmerPhone || farmer?.phone || '');
     if (!rawPhone) {
       showToast('Phone number not shared — please use Direct Chat to message this farmer.', 'info');
       return;

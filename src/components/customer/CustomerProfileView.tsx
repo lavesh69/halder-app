@@ -44,7 +44,7 @@ export const CustomerProfileView: React.FC = () => {
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
 
-  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || 'farmer-1';
+  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || '';
   const myAdsCount = products.filter(
     (p) => p.farmerId === currentUserId || (currentUser?.name && p.farmerName === currentUser.name)
   ).length;

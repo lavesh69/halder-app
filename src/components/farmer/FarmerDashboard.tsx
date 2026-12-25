@@ -4,14 +4,12 @@ import { useTranslation } from '../../i18n';
 import { ApiClient } from '../../api/client';
 import { WeatherAdvisoryWidget } from './WeatherAdvisoryWidget';
 import { FarmCropCalendarModal } from './FarmCropCalendarModal';
-import { FarmerSubscriptionModal } from './FarmerSubscriptionModal';
 import { FarmerBusinessInsightsModal } from './FarmerBusinessInsightsModal';
 import {
   Plus,
   ChevronRight,
   MessageCircle,
   Calendar,
-  Crown,
   FileSpreadsheet,
   Megaphone,
   Sparkles,
@@ -31,18 +29,17 @@ export const FarmerDashboard: React.FC = () => {
     showToast,
   } = useApp();
 
-  const currentFarmerId = currentUser?.farmerProfileId || currentUser?.id || 'farmer-1';
-  const currentFarmerName = currentUser?.name ? currentUser.name.split(' ')[0] : 'Rajesh';
+  const currentFarmerId = currentUser?.farmerProfileId || currentUser?.id || '';
+  const currentFarmerName = currentUser?.name ? currentUser.name.split(' ')[0] : 'Farmer';
 
-  // Farm products
-  const myProducts = products.filter((p) => p.farmerId === currentFarmerId || p.farmerId === 'farmer-1');
+  // Farm products (strictly scoped to current farmer)
+  const myProducts = currentFarmerId ? products.filter((p) => p.farmerId === currentFarmerId) : [];
   const availableProductsCount = myProducts.filter((p) => p.isAvailable).length;
 
 
 
   // Modals for Ecosystem Modules
   const [isCropModalOpen, setIsCropModalOpen] = useState(false);
-  const [isSubModalOpen, setIsSubModalOpen] = useState(false);
   const [isInsightsModalOpen, setIsInsightsModalOpen] = useState(false);
   const [buyerDemands, setBuyerDemands] = useState<any[]>([]);
 
@@ -169,18 +166,6 @@ export const FarmerDashboard: React.FC = () => {
           </div>
           <span className="text-[11px] font-bold text-[#202923] dark:text-[#F2F5F3] mt-0.5">
             Insights
-          </span>
-        </button>
-
-        <button
-          onClick={() => setIsSubModalOpen(true)}
-          className="min-h-[72px] p-2.5 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200/80 dark:border-amber-800/50 flex flex-col items-center justify-center gap-1 hover:border-amber-400 transition shadow-soft group"
-        >
-          <div className="w-7 h-7 rounded-full bg-amber-100 dark:bg-amber-900/60 text-[#D99A32] flex items-center justify-center group-hover:bg-[#D99A32] group-hover:text-white transition">
-            <Crown className="w-4 h-4" />
-          </div>
-          <span className="text-[11px] font-bold text-[#202923] dark:text-[#F2F5F3] mt-0.5">
-            Kisan Plan
           </span>
         </button>
       </div>
@@ -445,12 +430,6 @@ export const FarmerDashboard: React.FC = () => {
       <FarmCropCalendarModal
         isOpen={isCropModalOpen}
         onClose={() => setIsCropModalOpen(false)}
-        farmerId={currentFarmerId}
-      />
-
-      <FarmerSubscriptionModal
-        isOpen={isSubModalOpen}
-        onClose={() => setIsSubModalOpen(false)}
         farmerId={currentFarmerId}
       />
 

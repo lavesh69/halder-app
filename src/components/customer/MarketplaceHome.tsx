@@ -6,6 +6,7 @@ import { ListingCardSkeleton } from '../common/ListingCardSkeleton';
 import { handleAvatarError, DEFAULT_AVATAR_IMAGE } from '../../utils/imageFallback';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { ExploreCategoriesModal } from './ExploreCategoriesModal';
+import { SponsoredAdBanner } from './SponsoredAdBanner';
 import { ProductCategory } from '../../types';
 import {
   Search,
@@ -345,6 +346,8 @@ export const MarketplaceHome: React.FC = () => {
         </div>
       </div>
 
+      <SponsoredAdBanner placement="home_top" />
+
       {/* 2. Browse Categories Circular Story Carousel */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
@@ -550,7 +553,7 @@ export const MarketplaceHome: React.FC = () => {
               className="flex items-center gap-1 px-3 py-2 rounded-xl bg-white dark:bg-[#181F1A] text-[#202923] dark:text-[#F2F5F3] border border-[#E5EBE6] dark:border-[#29352D] text-xs font-bold hover:bg-[#F0F4F1] transition-colors shadow-soft min-h-[44px]"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#176B45] dark:text-[#5FB383]" />
-              <span>{t('search.filter_title').split(' ')[0]}</span>
+              <span>{t('filter.title').split(' ')[0]}</span>
             </button>
 
             {/* Sort Dropdown Selector */}
@@ -616,6 +619,7 @@ export const MarketplaceHome: React.FC = () => {
         )}
 
         {/* Listings Feed */}
+        <SponsoredAdBanner placement="feed_inline" />
         {isLoadingProducts && sortedProducts.length === 0 ? (
           viewMode === 'grid' ? (
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-4.5">
@@ -893,11 +897,11 @@ export const MarketplaceHome: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { label: t('categories.vegetables'), cat: 'Vegetables' as ProductCategory, emoji: '🥬' },
-                  { label: t('categories.fruits'), cat: 'Fruits' as ProductCategory, emoji: '🍎' },
+                  { label: 'Fruits', cat: 'Fruits' as ProductCategory, emoji: '🍎' },
                   { label: t('categories.grains'), cat: 'Grains' as ProductCategory, emoji: '🌾' },
                   { label: t('categories.dairy'), cat: 'Dairy' as ProductCategory, emoji: '🥛' },
-                  { label: t('categories.homemade'), cat: 'Homemade' as ProductCategory, emoji: '🍯' },
-                  { label: t('categories.farm_equipment'), cat: 'Farm Equipment' as ProductCategory, emoji: '🚜' },
+                  { label: 'Homemade', cat: 'Homemade' as ProductCategory, emoji: '🍯' },
+                  { label: 'Farm Equipment', cat: 'Farm Equipment' as ProductCategory, emoji: '🚜' },
                 ].map((item) => (
                   <button
                     key={item.cat}

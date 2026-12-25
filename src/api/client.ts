@@ -60,6 +60,7 @@ export class ApiClient {
       body?: any;
       params?: Record<string, any>;
       headers?: Record<string, string>;
+      preserveEnvelope?: boolean;
     } = {}
   ): Promise<T> {
     let url = `${getApiBaseUrl()}${endpoint}`;
@@ -137,7 +138,7 @@ export class ApiClient {
       throw new Error(rawMsg);
     }
 
-    return data?.data !== undefined ? data.data : data;
+    return options.preserveEnvelope ? data : (data?.data !== undefined ? data.data : data);
   }
 
   // Auth APIs
@@ -158,20 +159,6 @@ export class ApiClient {
 
   static register(data: any) {
     return this.request('/auth/register', {
-      method: 'POST',
-      body: data,
-    });
-  }
-
-  static forgotPassword(email: string) {
-    return this.request<any>('/auth/forgot-password', {
-      method: 'POST',
-      body: { email },
-    });
-  }
-
-  static resetPassword(data: { email: string; code: string; newPassword: string; resetToken?: string }) {
-    return this.request<any>('/auth/reset-password', {
       method: 'POST',
       body: data,
     });
@@ -567,6 +554,7 @@ export class ApiClient {
   ) {
     return this.request(`/chat/conversations/${conversationId}/messages`, {
       params: options,
+      preserveEnvelope: true,
     });
   }
 
@@ -762,30 +750,27 @@ export class ApiClient {
       params.lat = lat;
       params.lng = lng;
     }
-    const res = await this.request<any>('/weather/agro', {
+    return this.request<any>('/weather/agro', {
       params,
     });
-    return res.data;
   }
 
   // Favorites API
   static async getFavorites(): Promise<any[]> {
     const res = await this.request<any>('/favorites');
-    return res.data || [];
+    return Array.isArray(res) ? res : (res?.data || []);
   }
 
   static async addFavorite(productId: string): Promise<any> {
-    const res = await this.request<any>(`/favorites/${productId}`, {
+    return this.request<any>(`/favorites/${productId}`, {
       method: 'POST',
     });
-    return res.data;
   }
 
   static async removeFavorite(productId: string): Promise<any> {
-    const res = await this.request<any>(`/favorites/${productId}`, {
+    return this.request<any>(`/favorites/${productId}`, {
       method: 'DELETE',
     });
-    return res.data;
   }
 
   // Reports & Support Grievances API
@@ -799,23 +784,22 @@ export class ApiClient {
     description?: string;
     evidenceUrl?: string;
   }): Promise<any> {
-    const res = await this.request<any>('/reports', {
+    return this.request<any>('/reports', {
       method: 'POST',
       body: data,
     });
-    return res.data;
   }
 
   static async getMyReports(): Promise<any[]> {
     const res = await this.request<any>('/reports/my');
-    return res.data;
+    return Array.isArray(res) ? res : (res?.data || []);
   }
 
   static async getAdminReports(params?: { status?: string; category?: string; priority?: string }): Promise<any[]> {
     const res = await this.request<any>('/reports', {
       params,
     });
-    return res.data;
+    return Array.isArray(res) ? res : (res?.data || []);
   }
 
   static async updateReportStatus(
@@ -827,11 +811,10 @@ export class ApiClient {
       assignedAdminId?: string;
     }
   ): Promise<any> {
-    const res = await this.request<any>(`/reports/${id}/status`, {
+    return this.request<any>(`/reports/${id}/status`, {
       method: 'PATCH',
       body: updates,
     });
-    return res.data;
   }
 
   // ==========================================
@@ -1087,7 +1070,10 @@ export class ApiClient {
   }
 
   static async estimateFarmerProfit(params: { crop: string; yieldKg: number; platformPrice: number }): Promise<any> {
-    return this.request<any>('/mandi/estimate', { params });
+    return this.request<any>('/mandi/estimate', {
+      method: 'POST',
+      body: params,
+    });
   }
 
   static async createMandiPrice(data: any): Promise<any> {
@@ -1126,10 +1112,10 @@ export class ApiClient {
     });
   }
 
-  static async assignDeliveryTask(data: { order_id: string; delivery_partner_id: string; pickup_notes?: string }): Promise<any> {
-    return this.request<any>('/logistics/tasks/assign', {
-      method: 'POST',
-      body: data,
+  static async assignDeliveryTask(data: { taskId: string; partnerId: string }): Promise<any> {
+    return this.request<any>(`/logistics/tasks/${data.taskId}/assign`, {
+      method: 'PATCH',
+      body: { partnerId: data.partnerId },
     });
   }
 
@@ -1173,8 +1159,8 @@ export class ApiClient {
   // ==========================================
   // MODULE 8: ADVANCED MARKETPLACE
   // ==========================================
-  static async getB2BProfile(userId: string): Promise<any> {
-    return this.request<any>(`/advanced/b2b/profile/${userId}`);
+  static async getB2BProfile(): Promise<any> {
+    return this.request<any>('/advanced/b2b/profile');
   }
 
   static async registerB2BProfile(data: { company_name: string; gstin?: string; business_type: string; contact_person: string; email: string; phone: string; address: string }): Promise<any> {
@@ -1271,17 +1257,6 @@ export class ApiClient {
   static async executeScheduledProcurement(id: string): Promise<any> {
     return this.request<any>(`/advanced/procurements/${id}/execute`, {
       method: 'POST',
-    });
-  }
-
-  static async getFarmerSubscription(farmerId: string): Promise<any> {
-    return this.request<any>(`/advanced/subscriptions/${farmerId}`);
-  }
-
-  static async upgradeFarmerSubscription(farmerId: string, planId: string): Promise<any> {
-    return this.request<any>('/advanced/subscriptions', {
-      method: 'POST',
-      body: { farmerId, planId },
     });
   }
 
@@ -1594,6 +1569,51 @@ export class ApiClient {
 
   static async getAdminDbSnapshot(): Promise<any> {
     return this.request<any>('/admin/db-snapshot');
+  }
+
+  // Sponsored Banner Ads (Admin-managed custom ads)
+  static async getSponsoredAds(placement?: 'home_top' | 'feed_inline'): Promise<any[]> {
+    const res = await this.request<any>('/sponsored-ads', {
+      params: placement ? { placement } : undefined,
+    });
+    return Array.isArray(res) ? res : [];
+  }
+
+  static async getAdminSponsoredAds(): Promise<any[]> {
+    const res = await this.request<any>('/sponsored-ads/admin');
+    return Array.isArray(res) ? res : [];
+  }
+
+  static async createSponsoredAd(data: {
+    title: string;
+    sponsorName?: string;
+    description?: string;
+    imageUrl: string;
+    ctaLabel?: string;
+    targetUrl?: string;
+    phone?: string;
+    placement: 'home_top' | 'feed_inline';
+    startDate?: string | null;
+    endDate?: string | null;
+    isActive?: boolean;
+  }): Promise<any> {
+    return this.request<any>('/sponsored-ads', {
+      method: 'POST',
+      body: data,
+    });
+  }
+
+  static async updateSponsoredAd(id: string, updates: Record<string, any>): Promise<any> {
+    return this.request<any>(`/sponsored-ads/${id}`, {
+      method: 'PATCH',
+      body: updates,
+    });
+  }
+
+  static async deleteSponsoredAd(id: string): Promise<any> {
+    return this.request<any>(`/sponsored-ads/${id}`, {
+      method: 'DELETE',
+    });
   }
 }
 

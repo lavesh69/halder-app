@@ -135,7 +135,12 @@ export class LogisticsController {
       }
 
       query += ' ORDER BY dt.created_at DESC';
-      const tasks = Database.query(query, params);
+      const tasks = Database.query<any>(query, params).map((t) => {
+        if (req.user?.role === 'admin') return t;
+        const copy = { ...t };
+        delete copy.otp_code;
+        return copy;
+      });
       res.json({ success: true, count: tasks.length, data: tasks });
     } catch (err) {
       next(err);

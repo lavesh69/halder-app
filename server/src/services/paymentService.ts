@@ -22,6 +22,10 @@ export class PaymentService {
       throw AppError.forbidden("You are not authorized to confirm payment for another user's order.");
     }
 
+    if (['cancelled', 'rejected', 'refunded'].includes(order.order_status)) {
+      throw AppError.badRequest('Cannot record payment for a cancelled, rejected, or refunded order.');
+    }
+
     // Idempotency check: If already paid or already logged in payout ledger, return existing state
     const existingPayout = Database.get<any>('SELECT * FROM payout_records WHERE order_id = ?', [orderId]);
     if (existingPayout || order.payment_status === 'paid') {
@@ -123,18 +127,24 @@ export class PaymentService {
    * Request Payout Withdrawal
    */
   static requestFarmerPayout(farmerId: string, amount: number, upiOrBank: string) {
-    const summary = this.getFarmerPayoutSummary(farmerId);
-    if (amount > summary.availableBalance || amount <= 0) {
-      throw AppError.badRequest('Requested amount exceeds available balance.');
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw AppError.badRequest('Requested amount must be greater than zero.');
     }
 
     const now = new Date().toISOString();
     const ref = `IMPS-${uuidv4().slice(0, 8).toUpperCase()}`;
 
-    Database.run(
-      "UPDATE payout_records SET status = 'processed', processed_at = ?, payout_reference = ? WHERE farmer_id = ? AND status = 'pending'",
-      [now, ref, farmerId]
-    );
+    Database.transaction(() => {
+      const summary = this.getFarmerPayoutSummary(farmerId);
+      if (amount > summary.availableBalance) {
+        throw AppError.badRequest('Requested amount exceeds available balance.');
+      }
+
+      Database.run(
+        "UPDATE payout_records SET status = 'processed', processed_at = ?, payout_reference = ? WHERE farmer_id = ? AND status = 'pending'",
+        [now, ref, farmerId]
+      );
+    });
 
     return {
       success: true,

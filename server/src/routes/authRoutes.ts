@@ -37,17 +37,6 @@ const googleSchema = z.object({
   role: z.enum(['customer', 'farmer', 'admin']).optional(),
 });
 
-const forgotPasswordSchema = z.object({
-  email: z.string().email().max(120),
-});
-
-const resetPasswordSchema = z.object({
-  email: z.string().email().max(120),
-  code: z.string().min(4).max(10),
-  newPassword: z.string().min(6).max(128),
-  resetToken: z.string().optional(),
-});
-
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required').max(128),
   newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
@@ -72,8 +61,6 @@ router.all('/verify-otp', (req, res) => {
 router.post('/register', loginLimiter, validateBody(registerSchema), AuthController.register);
 router.post('/login', loginLimiter, validateBody(loginSchema), AuthController.login);
 router.post('/google', loginLimiter, validateBody(googleSchema), AuthController.googleLogin);
-router.post('/forgot-password', loginLimiter, validateBody(forgotPasswordSchema), AuthController.forgotPassword);
-router.post('/reset-password', loginLimiter, validateBody(resetPasswordSchema), AuthController.resetPassword);
 router.post('/logout', AuthController.logout);
 router.get('/me', authenticateUser, AuthController.getMe);
 router.post('/change-password', authenticateUser, validateBody(changePasswordSchema), AuthController.changePassword);
