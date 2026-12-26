@@ -91,6 +91,7 @@ export class ApiClient {
     } catch {}
 
     const token = this.getToken();
+    const hadToken = Boolean(token);
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -117,7 +118,13 @@ export class ApiClient {
       };
     }
 
-    if (response.status === 401) {
+    const isAuthEndpoint =
+      endpoint.startsWith('/auth/login') ||
+      endpoint.startsWith('/auth/register') ||
+      endpoint.startsWith('/auth/google') ||
+      endpoint.startsWith('/auth/logout');
+
+    if (response.status === 401 && hadToken && !isAuthEndpoint) {
       this.clearToken();
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('halder:auth-expired'));

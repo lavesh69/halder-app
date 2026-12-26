@@ -2,6 +2,7 @@
 import { CryptoUtil } from '../utils/crypto';
 import { AppError } from '../utils/errors';
 import { Database } from '../db/database';
+import { isSupabaseEnabled, syncFromSupabaseIfNeeded } from '../db/supabaseSync';
 
 export interface AuthenticatedUser {
   id: string;
@@ -21,7 +22,7 @@ declare global {
   }
 }
 
-export function authenticateUser(req: Request, res: Response, next: NextFunction) {
+export async function authenticateUser(req: Request, res: Response, next: NextFunction) {
   let token: string | undefined;
 
   const authHeader = req.headers.authorization;
@@ -38,10 +39,18 @@ export function authenticateUser(req: Request, res: Response, next: NextFunction
   try {
     const payload = CryptoUtil.verifyToken(token);
 
-    const user = Database.get<any>(
+    let user = Database.get<any>(
       'SELECT id, name, email, phone, role, status FROM users WHERE id = ?',
       [payload.userId]
     );
+
+    if (!user && isSupabaseEnabled()) {
+      await syncFromSupabaseIfNeeded(Database.getDB(), true);
+      user = Database.get<any>(
+        'SELECT id, name, email, phone, role, status FROM users WHERE id = ?',
+        [payload.userId]
+      );
+    }
 
     if (!user) {
       return next(AppError.unauthorized('User account no longer exists.'));

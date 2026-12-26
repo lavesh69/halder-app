@@ -87461,7 +87461,8 @@ var AuthController = class {
 // server/src/middleware/auth.ts
 init_errors3();
 init_database();
-function authenticateUser(req, res, next) {
+init_supabaseSync();
+async function authenticateUser(req, res, next) {
   let token;
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -87474,10 +87475,17 @@ function authenticateUser(req, res, next) {
   }
   try {
     const payload = CryptoUtil.verifyToken(token);
-    const user = Database.get(
+    let user = Database.get(
       "SELECT id, name, email, phone, role, status FROM users WHERE id = ?",
       [payload.userId]
     );
+    if (!user && isSupabaseEnabled()) {
+      await syncFromSupabaseIfNeeded(Database.getDB(), true);
+      user = Database.get(
+        "SELECT id, name, email, phone, role, status FROM users WHERE id = ?",
+        [payload.userId]
+      );
+    }
     if (!user) {
       return next(AppError.unauthorized("User account no longer exists."));
     }
