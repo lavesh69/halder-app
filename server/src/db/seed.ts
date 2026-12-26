@@ -193,6 +193,30 @@ export async function seedTestFixtures(now: string) {
 }
 
 function seedExtendedTestEcosystem(now: string) {
+  // 0. Mandi Prices (APMC / Agmarknet seed records for fresh CI / test DBs)
+  const mandiCount = Database.get<any>('SELECT COUNT(*) as count FROM mandi_prices');
+  if (!mandiCount || mandiCount.count === 0) {
+    const today = now.split('T')[0];
+    const mandiRows = [
+      ['mandi-seed-tomato-1', 'Tomato', 'Tomato', 'Hybrid Local', 'Uttarakhand', 'Dehradun', 'Dehradun APMC Mandi', 26.0, 38.0, 32.0, 42.5, today, 'Government APMC / Agmarknet Verified Records'],
+      ['mandi-seed-tomato-2', 'Tomato', 'Tomato', 'Desi Hill', 'Uttarakhand', 'Haridwar', 'Haridwar APMC Mandi', 24.0, 36.0, 30.0, 31.0, today, 'Government APMC / Agmarknet Verified Records'],
+      ['mandi-seed-potato-1', 'Pahari Potato', 'Potato', 'Red Pahari', 'Uttarakhand', 'Dehradun', 'Dehradun APMC Mandi', 18.0, 28.0, 24.0, 68.0, today, 'Government APMC / Agmarknet Verified Records'],
+      ['mandi-seed-spinach-1', 'Mountain Spinach', 'Spinach', 'Desi Palak', 'Uttarakhand', 'Dehradun', 'Niranjanpur Sabzi Mandi', 15.0, 25.0, 20.0, 14.2, today, 'Government APMC / Agmarknet Verified Records'],
+      ['mandi-seed-peas-1', 'Green Peas', 'Green Peas', 'Hill Sweet', 'Uttarakhand', 'Dehradun', 'Dehradun APMC Mandi', 55.0, 74.0, 65.0, 22.8, today, 'Government APMC / Agmarknet Verified Records'],
+    ];
+
+    for (const m of mandiRows) {
+      Database.run(
+        `INSERT OR IGNORE INTO mandi_prices (
+           id, crop_name, commodity, variety, state, district, market_name,
+           min_price, max_price, modal_price, arrival_quantity_tonnes, price_date,
+           source, is_verified, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        [...m, now, now]
+      );
+    }
+  }
+
   // 1. Crop Demand Indicators
   const demandCount = Database.get<any>('SELECT COUNT(*) as count FROM crop_demand_indicators');
   if (!demandCount || demandCount.count === 0) {
