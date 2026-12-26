@@ -5,6 +5,7 @@ import { ApiClient } from '../../api/client';
 import { WeatherAdvisoryWidget } from './WeatherAdvisoryWidget';
 import { FarmCropCalendarModal } from './FarmCropCalendarModal';
 import { FarmerBusinessInsightsModal } from './FarmerBusinessInsightsModal';
+import { SponsoredAdBanner } from '../customer/SponsoredAdBanner';
 import {
   Plus,
   ChevronRight,
@@ -171,6 +172,8 @@ export const FarmerDashboard: React.FC = () => {
       </div>
 
       {/* Kisan Direct Ad Posting Hero Banner */}
+      <SponsoredAdBanner placement="home_top" />
+
       <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#176B45] via-[#1F7A52] to-[#124C36] text-white shadow-soft-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#2E8B57]/40 animate-fade-in">
         <div className="space-y-1">
           <div className="flex items-center gap-2">

@@ -455,6 +455,54 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
             </div>
           </div>
         </form>
+
+        {(form.title.trim() || form.imageUrl.trim()) && (
+          <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+              Live Banner Preview ({form.placement === 'home_top' ? 'Home Top Carousel' : 'In-Feed'})
+            </span>
+            <div className="relative overflow-hidden rounded-2xl border border-amber-200/80 dark:border-amber-800/50 bg-gradient-to-r from-amber-50 to-emerald-50 dark:from-[#1B221D] dark:to-[#18211C] shadow-soft">
+              <div className="flex flex-col sm:flex-row items-stretch">
+                <div className="sm:w-44 h-32 sm:h-auto shrink-0 relative bg-zinc-200 dark:bg-zinc-800">
+                  {form.imageUrl.trim() && (
+                    <img src={form.imageUrl} alt="Banner preview" className="w-full h-full object-cover" />
+                  )}
+                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-amber-300 text-[9px] font-black uppercase tracking-wider">
+                    Sponsored
+                  </span>
+                </div>
+                <div className="flex-1 p-3.5 flex flex-col justify-between gap-2 min-w-0">
+                  <div className="space-y-0.5">
+                    {form.sponsorName && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                        {form.sponsorName}
+                      </span>
+                    )}
+                    <h4 className="font-black text-sm text-zinc-900 dark:text-white leading-snug">
+                      {form.title || 'Ad Title Preview'}
+                    </h4>
+                    {form.description && (
+                      <p className="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2">{form.description}</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                    {form.targetUrl && (
+                      <span className="px-3 py-1 rounded-xl bg-[#176B45] text-white">{form.ctaLabel || 'Learn More'}</span>
+                    )}
+                    {(form.whatsappPhone || form.phone) && (
+                      <span className="px-3 py-1 rounded-xl bg-[#25D366] text-white">WhatsApp</span>
+                    )}
+                    {form.phone && (
+                      <span className="px-3 py-1 rounded-xl bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200">
+                        Call
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Live Ads List */}

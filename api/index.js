@@ -99190,16 +99190,39 @@ router22.get("/", (req, res, next) => {
     next(err);
   }
 });
+var ANALYTICS_COOLDOWN_MS = 60 * 1e3;
+var analyticsSeen = /* @__PURE__ */ new Map();
+function allowAnalyticsEvent(req, adId, event) {
+  const now = Date.now();
+  if (analyticsSeen.size > 5e3) {
+    for (const [key2, ts] of analyticsSeen) {
+      if (now - ts > ANALYTICS_COOLDOWN_MS) analyticsSeen.delete(key2);
+    }
+  }
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const key = `${ip}:${adId}:${event}`;
+  const last = analyticsSeen.get(key);
+  if (last && now - last < ANALYTICS_COOLDOWN_MS) {
+    return false;
+  }
+  analyticsSeen.set(key, now);
+  return true;
+}
 router22.post("/:id/impression", (req, res, next) => {
   try {
     const id = getParam(req, "id");
-    const result = Database.run(
+    const exists = Database.get("SELECT id FROM sponsored_ads WHERE id = ? AND is_active = 1", [id]);
+    if (!exists) {
+      throw AppError.notFound("Sponsored ad not found.");
+    }
+    if (!allowAnalyticsEvent(req, id, "impression")) {
+      res.json({ success: true, deduplicated: true });
+      return;
+    }
+    Database.run(
       "UPDATE sponsored_ads SET impressions = impressions + 1 WHERE id = ? AND is_active = 1",
       [id]
     );
-    if (!result.changes) {
-      throw AppError.notFound("Sponsored ad not found.");
-    }
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -99208,13 +99231,18 @@ router22.post("/:id/impression", (req, res, next) => {
 router22.post("/:id/click", (req, res, next) => {
   try {
     const id = getParam(req, "id");
-    const result = Database.run(
+    const exists = Database.get("SELECT id FROM sponsored_ads WHERE id = ? AND is_active = 1", [id]);
+    if (!exists) {
+      throw AppError.notFound("Sponsored ad not found.");
+    }
+    if (!allowAnalyticsEvent(req, id, "click")) {
+      res.json({ success: true, deduplicated: true });
+      return;
+    }
+    Database.run(
       "UPDATE sponsored_ads SET clicks = clicks + 1 WHERE id = ? AND is_active = 1",
       [id]
     );
-    if (!result.changes) {
-      throw AppError.notFound("Sponsored ad not found.");
-    }
     res.json({ success: true });
   } catch (err) {
     next(err);

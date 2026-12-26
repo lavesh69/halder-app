@@ -94,17 +94,43 @@ router.get('/', (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-// Public analytics tracking: impression & click counters
+// Lightweight per-IP cooldown to avoid repeat refresh / bot inflation of impressions & clicks
+const ANALYTICS_COOLDOWN_MS = 60 * 1000;
+const analyticsSeen = new Map<string, number>();
+
+function allowAnalyticsEvent(req: Request, adId: string, event: 'impression' | 'click'): boolean {
+  const now = Date.now();
+  if (analyticsSeen.size > 5000) {
+    for (const [key, ts] of analyticsSeen) {
+      if (now - ts > ANALYTICS_COOLDOWN_MS) analyticsSeen.delete(key);
+    }
+  }
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const key = `${ip}:${adId}:${event}`;
+  const last = analyticsSeen.get(key);
+  if (last && now - last < ANALYTICS_COOLDOWN_MS) {
+    return false;
+  }
+  analyticsSeen.set(key, now);
+  return true;
+}
+
+// Public analytics tracking: impression & click counters (deduplicated per IP/60s)
 router.post('/:id/impression', (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = getParam(req, 'id');
-    const result = Database.run(
+    const exists = Database.get<any>('SELECT id FROM sponsored_ads WHERE id = ? AND is_active = 1', [id]);
+    if (!exists) {
+      throw AppError.notFound('Sponsored ad not found.');
+    }
+    if (!allowAnalyticsEvent(req, id, 'impression')) {
+      res.json({ success: true, deduplicated: true });
+      return;
+    }
+    Database.run(
       'UPDATE sponsored_ads SET impressions = impressions + 1 WHERE id = ? AND is_active = 1',
       [id]
     );
-    if (!result.changes) {
-      throw AppError.notFound('Sponsored ad not found.');
-    }
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -114,13 +140,18 @@ router.post('/:id/impression', (req: Request, res: Response, next: NextFunction)
 router.post('/:id/click', (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = getParam(req, 'id');
-    const result = Database.run(
+    const exists = Database.get<any>('SELECT id FROM sponsored_ads WHERE id = ? AND is_active = 1', [id]);
+    if (!exists) {
+      throw AppError.notFound('Sponsored ad not found.');
+    }
+    if (!allowAnalyticsEvent(req, id, 'click')) {
+      res.json({ success: true, deduplicated: true });
+      return;
+    }
+    Database.run(
       'UPDATE sponsored_ads SET clicks = clicks + 1 WHERE id = ? AND is_active = 1',
       [id]
     );
-    if (!result.changes) {
-      throw AppError.notFound('Sponsored ad not found.');
-    }
     res.json({ success: true });
   } catch (err) {
     next(err);

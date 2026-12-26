@@ -664,6 +664,16 @@ export const MarketplaceHome: React.FC = () => {
                 )}
               </React.Fragment>
             ))}
+            {sortedProducts.length > 0 && sortedProducts.length < 6 && (
+              <div className="col-span-full">
+                <SponsoredAdBanner
+                  placement="feed_inline"
+                  city={activeCity}
+                  category={selectedCategory}
+                  slotIndex={0}
+                />
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-3.5">
@@ -680,6 +690,14 @@ export const MarketplaceHome: React.FC = () => {
                 )}
               </React.Fragment>
             ))}
+            {sortedProducts.length > 0 && sortedProducts.length < 6 && (
+              <SponsoredAdBanner
+                placement="feed_inline"
+                city={activeCity}
+                category={selectedCategory}
+                slotIndex={0}
+              />
+            )}
           </div>
         )}
       </div>
