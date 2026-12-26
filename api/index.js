@@ -99128,7 +99128,7 @@ var safeUrlSchema = external_exports.string().max(500).optional().refine(
   (val) => !val || val.trim() === "" || /^https?:\/\//i.test(val.trim()),
   { message: "Target URL must start with http:// or https://" }
 );
-var createSponsoredAdSchema = external_exports.object({
+var baseSponsoredAdFields = {
   title: external_exports.string().min(2).max(120),
   sponsorName: external_exports.string().max(120).optional(),
   description: external_exports.string().max(400).optional(),
@@ -99136,18 +99136,34 @@ var createSponsoredAdSchema = external_exports.object({
   ctaLabel: external_exports.string().max(40).optional(),
   targetUrl: safeUrlSchema,
   phone: external_exports.string().max(25).optional(),
+  whatsappPhone: external_exports.string().max(25).optional(),
+  city: external_exports.string().max(80).optional(),
+  category: external_exports.string().max(60).optional(),
+  priority: external_exports.coerce.number().int().min(0).max(1e3).optional(),
   placement: external_exports.enum(["home_top", "feed_inline"]).default("home_top"),
   startDate: external_exports.string().max(40).optional().nullable(),
   endDate: external_exports.string().max(40).optional().nullable(),
   isActive: external_exports.boolean().optional().default(true)
-});
-var updateSponsoredAdSchema = createSponsoredAdSchema.partial();
+};
+var createSponsoredAdSchema = external_exports.object(baseSponsoredAdFields).refine(
+  (data) => {
+    if (data.startDate && data.endDate && data.startDate.trim() && data.endDate.trim()) {
+      return data.startDate.trim() <= data.endDate.trim();
+    }
+    return true;
+  },
+  { message: "End date must be on or after start date", path: ["endDate"] }
+);
+var updateSponsoredAdSchema = external_exports.object(baseSponsoredAdFields).partial();
 router22.get("/", (req, res, next) => {
   try {
     const placement = typeof req.query.placement === "string" ? req.query.placement : void 0;
+    const rawCity = typeof req.query.city === "string" ? req.query.city.trim() : "";
+    const rawCategory = typeof req.query.category === "string" ? req.query.category.trim() : "";
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
     let sql = `
       SELECT id, title, sponsor_name, description, image_url, cta_label, target_url, phone,
+             whatsapp_phone, city, category, priority, impressions, clicks,
              placement, start_date, end_date, is_active, created_at, updated_at
       FROM sponsored_ads
       WHERE is_active = 1
@@ -99159,9 +99175,47 @@ router22.get("/", (req, res, next) => {
       sql += " AND placement = ?";
       params.push(placement);
     }
-    sql += " ORDER BY created_at DESC LIMIT 20";
+    if (rawCity && rawCity.toLowerCase() !== "all" && rawCity.toLowerCase() !== "all india") {
+      sql += " AND (city IS NULL OR city = '' OR LOWER(city) = 'all' OR LOWER(city) = 'all india' OR LOWER(city) = LOWER(?))";
+      params.push(rawCity);
+    }
+    if (rawCategory && rawCategory.toLowerCase() !== "all") {
+      sql += " AND (category IS NULL OR category = '' OR LOWER(category) = 'all' OR LOWER(category) = LOWER(?))";
+      params.push(rawCategory);
+    }
+    sql += " ORDER BY priority DESC, created_at DESC LIMIT 20";
     const rows = Database.query(sql, params);
     res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+router22.post("/:id/impression", (req, res, next) => {
+  try {
+    const id = getParam(req, "id");
+    const result = Database.run(
+      "UPDATE sponsored_ads SET impressions = impressions + 1 WHERE id = ? AND is_active = 1",
+      [id]
+    );
+    if (!result.changes) {
+      throw AppError.notFound("Sponsored ad not found.");
+    }
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+router22.post("/:id/click", (req, res, next) => {
+  try {
+    const id = getParam(req, "id");
+    const result = Database.run(
+      "UPDATE sponsored_ads SET clicks = clicks + 1 WHERE id = ? AND is_active = 1",
+      [id]
+    );
+    if (!result.changes) {
+      throw AppError.notFound("Sponsored ad not found.");
+    }
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }
@@ -99169,7 +99223,7 @@ router22.get("/", (req, res, next) => {
 router22.get("/admin", authenticateUser, requireRole("admin"), (_req, res, next) => {
   try {
     const rows = Database.query(
-      "SELECT * FROM sponsored_ads ORDER BY created_at DESC LIMIT 100"
+      "SELECT * FROM sponsored_ads ORDER BY priority DESC, created_at DESC LIMIT 100"
     );
     res.json({ success: true, data: rows });
   } catch (err) {
@@ -99191,8 +99245,9 @@ router22.post(
       Database.run(
         `INSERT INTO sponsored_ads (
           id, title, sponsor_name, description, image_url, cta_label, target_url, phone,
+          whatsapp_phone, city, category, priority, impressions, clicks,
           placement, start_date, end_date, is_active, created_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           sanitizeText(body.title.trim()),
@@ -99202,6 +99257,10 @@ router22.post(
           sanitizeText((body.ctaLabel || "Learn More").trim()) || "Learn More",
           (body.targetUrl || "").trim(),
           (body.phone || "").trim(),
+          (body.whatsappPhone || "").trim(),
+          sanitizeText((body.city || "All").trim()) || "All",
+          sanitizeText((body.category || "All").trim()) || "All",
+          Number(body.priority) || 0,
           body.placement,
           body.startDate ? body.startDate.trim() : null,
           body.endDate ? body.endDate.trim() : null,
@@ -99235,6 +99294,11 @@ router22.patch(
         throw AppError.notFound("Sponsored ad not found.");
       }
       const body = req.body;
+      const nextStart = body.startDate !== void 0 ? body.startDate ? body.startDate.trim() : null : existing.start_date;
+      const nextEnd = body.endDate !== void 0 ? body.endDate ? body.endDate.trim() : null : existing.end_date;
+      if (nextStart && nextEnd && nextStart > nextEnd) {
+        throw AppError.badRequest("End date must be on or after start date.", "INVALID_DATE_RANGE");
+      }
       let nextImage = existing.image_url;
       if (body.imageUrl !== void 0) {
         const baseUrl = `${req.protocol}://${req.get("host")}`;
@@ -99244,8 +99308,8 @@ router22.patch(
       Database.run(
         `UPDATE sponsored_ads
          SET title = ?, sponsor_name = ?, description = ?, image_url = ?, cta_label = ?,
-             target_url = ?, phone = ?, placement = ?, start_date = ?, end_date = ?,
-             is_active = ?, updated_at = ?
+             target_url = ?, phone = ?, whatsapp_phone = ?, city = ?, category = ?, priority = ?,
+             placement = ?, start_date = ?, end_date = ?, is_active = ?, updated_at = ?
          WHERE id = ?`,
         [
           body.title !== void 0 ? sanitizeText(body.title.trim()) : existing.title,
@@ -99255,9 +99319,13 @@ router22.patch(
           body.ctaLabel !== void 0 ? sanitizeText(body.ctaLabel.trim()) || "Learn More" : existing.cta_label,
           body.targetUrl !== void 0 ? body.targetUrl.trim() : existing.target_url,
           body.phone !== void 0 ? body.phone.trim() : existing.phone,
+          body.whatsappPhone !== void 0 ? body.whatsappPhone.trim() : existing.whatsapp_phone || "",
+          body.city !== void 0 ? sanitizeText(body.city.trim()) || "All" : existing.city || "All",
+          body.category !== void 0 ? sanitizeText(body.category.trim()) || "All" : existing.category || "All",
+          body.priority !== void 0 ? Number(body.priority) : existing.priority || 0,
           body.placement !== void 0 ? body.placement : existing.placement,
-          body.startDate !== void 0 ? body.startDate ? body.startDate.trim() : null : existing.start_date,
-          body.endDate !== void 0 ? body.endDate ? body.endDate.trim() : null : existing.end_date,
+          nextStart,
+          nextEnd,
           body.isActive !== void 0 ? body.isActive ? 1 : 0 : existing.is_active,
           now,
           id
@@ -100936,6 +101004,12 @@ function runMigrations() {
         cta_label TEXT DEFAULT 'Learn More',
         target_url TEXT DEFAULT '',
         phone TEXT DEFAULT '',
+        whatsapp_phone TEXT DEFAULT '',
+        city TEXT DEFAULT 'All',
+        category TEXT DEFAULT 'All',
+        priority INTEGER NOT NULL DEFAULT 0,
+        impressions INTEGER NOT NULL DEFAULT 0,
+        clicks INTEGER NOT NULL DEFAULT 0,
         placement TEXT NOT NULL DEFAULT 'home_top' CHECK(placement IN ('home_top', 'feed_inline')),
         start_date TEXT DEFAULT NULL,
         end_date TEXT DEFAULT NULL,
@@ -100946,6 +101020,14 @@ function runMigrations() {
       );
       CREATE INDEX IF NOT EXISTS idx_sponsored_ads_active ON sponsored_ads(is_active, placement);
     `);
+    ensureColumns("sponsored_ads", [
+      { name: "whatsapp_phone", sql: "whatsapp_phone TEXT DEFAULT ''" },
+      { name: "city", sql: "city TEXT DEFAULT 'All'" },
+      { name: "category", sql: "category TEXT DEFAULT 'All'" },
+      { name: "priority", sql: "priority INTEGER NOT NULL DEFAULT 0" },
+      { name: "impressions", sql: "impressions INTEGER NOT NULL DEFAULT 0" },
+      { name: "clicks", sql: "clicks INTEGER NOT NULL DEFAULT 0" }
+    ]);
     db.exec(`
       UPDATE conversations
       SET last_message_at = COALESCE(

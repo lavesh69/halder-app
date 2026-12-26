@@ -547,6 +547,12 @@ export function runMigrations() {
         cta_label TEXT DEFAULT 'Learn More',
         target_url TEXT DEFAULT '',
         phone TEXT DEFAULT '',
+        whatsapp_phone TEXT DEFAULT '',
+        city TEXT DEFAULT 'All',
+        category TEXT DEFAULT 'All',
+        priority INTEGER NOT NULL DEFAULT 0,
+        impressions INTEGER NOT NULL DEFAULT 0,
+        clicks INTEGER NOT NULL DEFAULT 0,
         placement TEXT NOT NULL DEFAULT 'home_top' CHECK(placement IN ('home_top', 'feed_inline')),
         start_date TEXT DEFAULT NULL,
         end_date TEXT DEFAULT NULL,
@@ -557,6 +563,15 @@ export function runMigrations() {
       );
       CREATE INDEX IF NOT EXISTS idx_sponsored_ads_active ON sponsored_ads(is_active, placement);
     `);
+
+    ensureColumns('sponsored_ads', [
+      { name: 'whatsapp_phone', sql: "whatsapp_phone TEXT DEFAULT ''" },
+      { name: 'city', sql: "city TEXT DEFAULT 'All'" },
+      { name: 'category', sql: "category TEXT DEFAULT 'All'" },
+      { name: 'priority', sql: 'priority INTEGER NOT NULL DEFAULT 0' },
+      { name: 'impressions', sql: 'impressions INTEGER NOT NULL DEFAULT 0' },
+      { name: 'clicks', sql: 'clicks INTEGER NOT NULL DEFAULT 0' },
+    ]);
 
     // Backfill non-destructively for pre-existing conversations and messages
     db.exec(`

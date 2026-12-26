@@ -346,7 +346,7 @@ export const MarketplaceHome: React.FC = () => {
         </div>
       </div>
 
-      <SponsoredAdBanner placement="home_top" />
+      <SponsoredAdBanner placement="home_top" city={activeCity} category={selectedCategory} />
 
       {/* 2. Browse Categories Circular Story Carousel */}
       <div className="space-y-2.5">
@@ -619,7 +619,6 @@ export const MarketplaceHome: React.FC = () => {
         )}
 
         {/* Listings Feed */}
-        <SponsoredAdBanner placement="feed_inline" />
         {isLoadingProducts && sortedProducts.length === 0 ? (
           viewMode === 'grid' ? (
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-4.5">
@@ -650,14 +649,36 @@ export const MarketplaceHome: React.FC = () => {
           </div>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-4.5">
-            {sortedProducts.map((product) => (
-              <ListingCard key={product.id} product={product} variant="compact-grid" />
+            {sortedProducts.map((product, idx) => (
+              <React.Fragment key={product.id}>
+                <ListingCard product={product} variant="compact-grid" />
+                {(idx + 1) % 6 === 0 && (
+                  <div className="col-span-full">
+                    <SponsoredAdBanner
+                      placement="feed_inline"
+                      city={activeCity}
+                      category={selectedCategory}
+                      slotIndex={Math.floor(idx / 6)}
+                    />
+                  </div>
+                )}
+              </React.Fragment>
             ))}
           </div>
         ) : (
           <div className="space-y-3.5">
-            {sortedProducts.map((product) => (
-              <ListingCard key={product.id} product={product} variant="vertical-feed" />
+            {sortedProducts.map((product, idx) => (
+              <React.Fragment key={product.id}>
+                <ListingCard product={product} variant="vertical-feed" />
+                {(idx + 1) % 6 === 0 && (
+                  <SponsoredAdBanner
+                    placement="feed_inline"
+                    city={activeCity}
+                    category={selectedCategory}
+                    slotIndex={Math.floor(idx / 6)}
+                  />
+                )}
+              </React.Fragment>
             ))}
           </div>
         )}

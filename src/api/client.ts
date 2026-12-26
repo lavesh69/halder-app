@@ -1572,11 +1572,23 @@ export class ApiClient {
   }
 
   // Sponsored Banner Ads (Admin-managed custom ads)
-  static async getSponsoredAds(placement?: 'home_top' | 'feed_inline'): Promise<any[]> {
-    const res = await this.request<any>('/sponsored-ads', {
-      params: placement ? { placement } : undefined,
-    });
+  static async getSponsoredAds(
+    placementOrParams?: 'home_top' | 'feed_inline' | { placement?: 'home_top' | 'feed_inline'; city?: string; category?: string }
+  ): Promise<any[]> {
+    const params =
+      typeof placementOrParams === 'string'
+        ? { placement: placementOrParams }
+        : placementOrParams;
+    const res = await this.request<any>('/sponsored-ads', { params });
     return Array.isArray(res) ? res : [];
+  }
+
+  static async trackSponsoredAdImpression(id: string): Promise<void> {
+    await this.request<any>(`/sponsored-ads/${id}/impression`, { method: 'POST' }).catch(() => {});
+  }
+
+  static async trackSponsoredAdClick(id: string): Promise<void> {
+    await this.request<any>(`/sponsored-ads/${id}/click`, { method: 'POST' }).catch(() => {});
   }
 
   static async getAdminSponsoredAds(): Promise<any[]> {
@@ -1592,6 +1604,10 @@ export class ApiClient {
     ctaLabel?: string;
     targetUrl?: string;
     phone?: string;
+    whatsappPhone?: string;
+    city?: string;
+    category?: string;
+    priority?: number;
     placement: 'home_top' | 'feed_inline';
     startDate?: string | null;
     endDate?: string | null;

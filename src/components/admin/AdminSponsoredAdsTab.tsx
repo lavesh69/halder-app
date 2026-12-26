@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Megaphone, Plus, Trash2, Edit3, ExternalLink, Phone, RefreshCw } from 'lucide-react';
+import { Megaphone, Plus, Trash2, Edit3, ExternalLink, Phone, RefreshCw, Eye, MousePointerClick } from 'lucide-react';
 import { ApiClient } from '../../api/client';
 import { compressImageFile } from '../../utils/imageCompression';
 
@@ -12,6 +12,12 @@ interface SponsoredAd {
   cta_label: string;
   target_url: string;
   phone: string;
+  whatsapp_phone?: string;
+  city?: string;
+  category?: string;
+  priority?: number;
+  impressions?: number;
+  clicks?: number;
   placement: 'home_top' | 'feed_inline';
   start_date: string | null;
   end_date: string | null;
@@ -23,6 +29,20 @@ interface Props {
   showToast: (msg: string, type?: 'success' | 'info' | 'error') => void;
 }
 
+const TARGET_CATEGORIES = [
+  'All',
+  'Vegetables',
+  'Fruits',
+  'Grains',
+  'Dairy',
+  'Farm Equipment',
+  'Livestock',
+  'Organic',
+  'Homemade',
+  'Seeds',
+  'Other',
+];
+
 const EMPTY_FORM = {
   title: '',
   sponsorName: '',
@@ -31,11 +51,29 @@ const EMPTY_FORM = {
   ctaLabel: 'Learn More',
   targetUrl: '',
   phone: '',
+  whatsappPhone: '',
+  city: 'All',
+  category: 'All',
+  priority: 0,
   placement: 'home_top' as 'home_top' | 'feed_inline',
   startDate: '',
   endDate: '',
   isActive: true,
 };
+
+function getAdStatus(ad: SponsoredAd): { label: 'LIVE' | 'PAUSED' | 'SCHEDULED' | 'EXPIRED'; className: string } {
+  if (!ad.is_active) {
+    return { label: 'PAUSED', className: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' };
+  }
+  const today = new Date().toISOString().split('T')[0];
+  if (ad.start_date && ad.start_date > today) {
+    return { label: 'SCHEDULED', className: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300' };
+  }
+  if (ad.end_date && ad.end_date < today) {
+    return { label: 'EXPIRED', className: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300' };
+  }
+  return { label: 'LIVE', className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' };
+}
 
 export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
   const [ads, setAds] = useState<SponsoredAd[]>([]);
@@ -93,6 +131,10 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
       showToast('Banner image URL or upload is required', 'error');
       return;
     }
+    if (form.startDate && form.endDate && form.startDate > form.endDate) {
+      showToast('End date must be on or after start date', 'error');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -104,6 +146,10 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
         ctaLabel: form.ctaLabel.trim() || 'Learn More',
         targetUrl: form.targetUrl.trim(),
         phone: form.phone.trim(),
+        whatsappPhone: form.whatsappPhone.trim(),
+        city: form.city.trim() || 'All',
+        category: form.category.trim() || 'All',
+        priority: Number(form.priority) || 0,
         placement: form.placement,
         startDate: form.startDate || null,
         endDate: form.endDate || null,
@@ -145,6 +191,10 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
       ctaLabel: ad.cta_label || 'Learn More',
       targetUrl: ad.target_url || '',
       phone: ad.phone || '',
+      whatsappPhone: ad.whatsapp_phone || '',
+      city: ad.city || 'All',
+      category: ad.category || 'All',
+      priority: ad.priority || 0,
       placement: ad.placement,
       startDate: ad.start_date || '',
       endDate: ad.end_date || '',
@@ -163,8 +213,29 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
     }
   };
 
+  const totalImpressions = ads.reduce((sum, a) => sum + Number(a.impressions || 0), 0);
+  const totalClicks = ads.reduce((sum, a) => sum + Number(a.clicks || 0), 0);
+  const overallCtr = totalImpressions > 0 ? ((totalClicks / totalImpressions) * 100).toFixed(1) : '0.0';
+
   return (
     <div className="space-y-5 animate-fade-in">
+      {/* Analytics KPI Strip */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="p-4 bg-white dark:bg-[#181F1A] rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-soft">
+          <span className="text-[10px] font-bold uppercase text-zinc-500 block">Total Views</span>
+          <span className="text-lg font-black text-zinc-900 dark:text-white">{totalImpressions.toLocaleString()}</span>
+        </div>
+        <div className="p-4 bg-white dark:bg-[#181F1A] rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-soft">
+          <span className="text-[10px] font-bold uppercase text-zinc-500 block">Total Clicks</span>
+          <span className="text-lg font-black text-emerald-700 dark:text-emerald-400">{totalClicks.toLocaleString()}</span>
+        </div>
+        <div className="p-4 bg-white dark:bg-[#181F1A] rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-soft">
+          <span className="text-[10px] font-bold uppercase text-zinc-500 block">Avg CTR</span>
+          <span className="text-lg font-black text-amber-600 dark:text-amber-400">{overallCtr}%</span>
+        </div>
+      </div>
+
+      {/* Create / Edit Form */}
       <div className="p-5 bg-white dark:bg-[#181F1A] rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-soft space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -173,7 +244,7 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
               <span>{editingId ? 'Edit Sponsored Banner Ad' : 'Create Sponsored Banner Ad'}</span>
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Run custom sponsor/brand/farmer banner ads on the live Marketplace Home feed.
+              OLX-style custom sponsor ads with rotation, city/category targeting, scheduling, WhatsApp CTA, and CTR tracking.
             </p>
           </div>
           <button
@@ -244,9 +315,46 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
               onChange={(e) => setForm((p) => ({ ...p, placement: e.target.value as 'home_top' | 'feed_inline' }))}
               className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
             >
-              <option value="home_top">Home Top Banner (above categories)</option>
-              <option value="feed_inline">In-Feed Banner (above Fresh Recommendations)</option>
+              <option value="home_top">Home Top Carousel (above categories)</option>
+              <option value="feed_inline">In-Feed Banner (every 6 product cards)</option>
             </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-bold text-zinc-600 dark:text-zinc-300">Target City</label>
+            <input
+              type="text"
+              value={form.city}
+              onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
+              placeholder="All (or Dehradun, Haridwar, etc.)"
+              className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="font-bold text-zinc-600 dark:text-zinc-300">Target Category</label>
+              <select
+                value={form.category}
+                onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+                className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
+              >
+                {TARGET_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-zinc-600 dark:text-zinc-300">Priority (0–1000)</label>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                value={form.priority}
+                onChange={(e) => setForm((p) => ({ ...p, priority: Number(e.target.value) || 0 }))}
+                className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
+              />
+            </div>
           </div>
 
           <div className="space-y-1">
@@ -260,15 +368,27 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="font-bold text-zinc-600 dark:text-zinc-300">Call / WhatsApp Phone</label>
-            <input
-              type="tel"
-              value={form.phone}
-              onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-              placeholder="+91 98765 43210"
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
-            />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="font-bold text-zinc-600 dark:text-zinc-300">Call Phone</label>
+              <input
+                type="tel"
+                value={form.phone}
+                onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+                placeholder="+91 98765 43210"
+                className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-zinc-600 dark:text-zinc-300">WhatsApp Number</label>
+              <input
+                type="tel"
+                value={form.whatsappPhone}
+                onChange={(e) => setForm((p) => ({ ...p, whatsappPhone: e.target.value }))}
+                placeholder="Defaults to Call Phone"
+                className="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
+              />
+            </div>
           </div>
 
           <div className="space-y-1">
@@ -277,7 +397,7 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
               type="text"
               value={form.ctaLabel}
               onChange={(e) => setForm((p) => ({ ...p, ctaLabel: e.target.value }))}
-              placeholder="Learn More / Call Now"
+              placeholder="Learn More / Shop Now"
               className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-white"
             />
           </div>
@@ -349,83 +469,96 @@ export const AdminSponsoredAdsTab: React.FC<Props> = ({ showToast }) => {
           <p className="text-xs text-zinc-500">No sponsored ads created yet.</p>
         ) : (
           <div className="space-y-3">
-            {ads.map((ad) => (
-              <div
-                key={ad.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={ad.image_url}
-                    alt={ad.title}
-                    className="w-20 h-14 rounded-xl object-cover shrink-0 border border-zinc-200 dark:border-zinc-700"
-                  />
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs text-zinc-900 dark:text-white truncate">
-                        {ad.title}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        ad.is_active
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
-                      }`}>
-                        {ad.is_active ? 'LIVE' : 'PAUSED'}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                        {ad.placement === 'home_top' ? 'Home Top' : 'In-Feed'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-zinc-500 truncate">
-                      {ad.sponsor_name || 'Sponsor'}
-                      {ad.start_date || ad.end_date ? ` • ${ad.start_date || 'Now'} → ${ad.end_date || 'No end'}` : ''}
-                    </p>
-                    <div className="flex items-center gap-3 text-[10px] text-emerald-700 dark:text-emerald-400">
-                      {ad.target_url && (
-                        <a href={ad.target_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 hover:underline">
-                          <ExternalLink className="w-3 h-3" /> Link
-                        </a>
-                      )}
-                      {ad.phone && (
-                        <a href={`tel:${ad.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-0.5 hover:underline">
-                          <Phone className="w-3 h-3" /> {ad.phone}
-                        </a>
-                      )}
+            {ads.map((ad) => {
+              const status = getAdStatus(ad);
+              const views = Number(ad.impressions || 0);
+              const clicks = Number(ad.clicks || 0);
+              const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
+              return (
+                <div
+                  key={ad.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={ad.image_url}
+                      alt={ad.title}
+                      className="w-20 h-14 rounded-xl object-cover shrink-0 border border-zinc-200 dark:border-zinc-700"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-xs text-zinc-900 dark:text-white truncate">
+                          {ad.title}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${status.className}`}>
+                          {status.label}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                          {ad.placement === 'home_top' ? 'Home Top' : 'In-Feed'}
+                        </span>
+                        {(ad.priority || 0) > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300">
+                            P{ad.priority}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-500 truncate">
+                        {ad.sponsor_name || 'Sponsor'} • {ad.city || 'All'} • {ad.category || 'All'}
+                        {ad.start_date || ad.end_date ? ` • ${ad.start_date || 'Now'} → ${ad.end_date || 'No end'}` : ''}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 text-[10px]">
+                        <span className="inline-flex items-center gap-1 font-bold text-zinc-600 dark:text-zinc-300">
+                          <Eye className="w-3 h-3" /> {views} views
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
+                          <MousePointerClick className="w-3 h-3" /> {clicks} clicks ({ctr}% CTR)
+                        </span>
+                        {ad.target_url && (
+                          <a href={ad.target_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400 hover:underline">
+                            <ExternalLink className="w-3 h-3" /> Link
+                          </a>
+                        )}
+                        {ad.phone && (
+                          <a href={`tel:${ad.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400 hover:underline">
+                            <Phone className="w-3 h-3" /> {ad.phone}
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void handleToggle(ad)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
-                      ad.is_active
-                        ? 'border-amber-300 text-amber-700 hover:bg-amber-50'
-                        : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
-                    }`}
-                  >
-                    {ad.is_active ? 'Pause' : 'Go Live'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(ad)}
-                    className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    title="Edit"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(ad.id)}
-                    className="p-2 rounded-xl border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggle(ad)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                        ad.is_active
+                          ? 'border-amber-300 text-amber-700 hover:bg-amber-50'
+                          : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                      }`}
+                    >
+                      {ad.is_active ? 'Pause' : 'Go Live'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(ad)}
+                      className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      title="Edit"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(ad.id)}
+                      className="p-2 rounded-xl border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
