@@ -40,6 +40,22 @@ export class StorageService {
     const ext = path.extname(originalFilename) || '.jpg';
     const filename = `${folder}/${uuidv4()}${ext}`;
 
+    const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+    const ALLOWED_TYPES = new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      ...(folder === 'kyc' ? ['application/pdf'] : []),
+    ]);
+    const normalizedMime = (mimeType || '').toLowerCase().trim();
+    if (!ALLOWED_TYPES.has(normalizedMime)) {
+      throw new Error(`Unsupported file type: ${mimeType || 'unknown'}.`);
+    }
+    if (!buffer || buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      throw new Error('File must be non-empty and under 10 MB.');
+    }
+
     // 1. Supabase Cloud Storage (Persistent public CDN for Vercel & Production)
     const supabaseUrl = (process.env.SUPABASE_URL || env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
     const supabaseKey = (process.env.SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || '').trim();
@@ -91,19 +107,11 @@ export class StorageService {
       }
     }
 
-    // 3. Vercel Serverless / Writable /tmp Fallback
+    // 3. On Vercel serverless, never silently pretend ephemeral /tmp storage is durable
     if (process.env.VERCEL) {
-      try {
-        const vTmpDir = path.join('/tmp', 'uploads', folder);
-        if (!fs.existsSync(vTmpDir)) {
-          fs.mkdirSync(vTmpDir, { recursive: true });
-        }
-        const vLocalPath = path.join(vTmpDir, path.basename(filename));
-        fs.writeFileSync(vLocalPath, buffer);
-        return `${baseUrl}/uploads/${folder}/${path.basename(filename)}`;
-      } catch {
-        return `data:${mimeType};base64,${buffer.toString('base64')}`;
-      }
+      throw new Error(
+        'Persistent cloud storage upload failed. Configure Supabase Storage or S3 credentials and retry.'
+      );
     }
 
     // 4. Local Disk Fallback (Node dev server / VPS / Docker / Railway)

@@ -272,13 +272,17 @@ export class AuthService {
     const user = Database.get<any>('SELECT id, password_hash, role FROM users WHERE id = ?', [userId]);
     if (!user) throw AppError.notFound('User not found');
 
-    // If password confirmation is provided, verify it
-    if (passwordConfirm) {
-      const isValid = await CryptoUtil.comparePassword(passwordConfirm, user.password_hash);
-      if (!isValid) {
-        throw AppError.unauthorized('Incorrect password. Account deletion aborted.');
-      }
+    if (!passwordConfirm || !passwordConfirm.trim()) {
+      throw AppError.badRequest('Password confirmation is required to delete your account.');
     }
+
+    const isValid = await CryptoUtil.comparePassword(passwordConfirm, user.password_hash);
+    if (!isValid) {
+      throw AppError.unauthorized('Incorrect password. Account deletion aborted.');
+    }
+
+    const randomDeadHash = await CryptoUtil.hashPassword(CryptoUtil.generateRandomString(32));
+    const now = new Date().toISOString();
 
     Database.transaction(() => {
       // 1. Clear cart
@@ -287,27 +291,62 @@ export class AuthService {
         Database.run('DELETE FROM cart_items WHERE cart_id = ?', [cart.id]);
         Database.run('DELETE FROM carts WHERE id = ?', [cart.id]);
       }
-      // 2. Clear notifications & device tokens
+      // 2. Clear notifications, device tokens, favorites, addresses, saved searches, auth identities
       Database.run('DELETE FROM notifications WHERE user_id = ?', [userId]);
       Database.run('DELETE FROM device_tokens WHERE user_id = ?', [userId]);
-      // 3. Clear favorites
       Database.run('DELETE FROM favorites WHERE user_id = ?', [userId]);
-      // 4. Clear addresses
       Database.run('DELETE FROM customer_addresses WHERE customer_id = ?', [userId]);
-      // 5. Scrub customer profile
+      Database.run('DELETE FROM saved_searches WHERE user_id = ?', [userId]);
+      Database.run('DELETE FROM auth_identities WHERE user_id = ?', [userId]);
+      // 3. Scrub customer profile
       Database.run('DELETE FROM customer_profiles WHERE user_id = ?', [userId]);
-      // 6. Scrub and suspend user record
-      const now = new Date().toISOString();
+      // 4. Scrub sensitive farmer profile data & hide active listings
+      const farmerProfile = Database.get<any>('SELECT id FROM farmer_profiles WHERE user_id = ?', [userId]);
+      if (farmerProfile) {
+        Database.run(
+          `UPDATE farmer_profiles SET
+            farm_name = 'Deleted Farm',
+            description = '',
+            location = '',
+            avatar = '',
+            cover_image = '',
+            bank_account_name = '',
+            bank_account_number = '',
+            bank_ifsc = '',
+            bank_name = '',
+            upi_id = '',
+            kyc_document_type = '',
+            kyc_document_number = '',
+            kyc_document_url = '',
+            kyc_submitted_at = NULL,
+            kyc_reviewed_at = NULL,
+            kyc_rejection_reason = '',
+            specialty_crops = '[]',
+            organic_certification_body = '',
+            water_source = '',
+            verification_status = 'rejected',
+            updated_at = ?
+           WHERE id = ?`,
+          [now, farmerProfile.id]
+        );
+        Database.run(
+          `UPDATE products SET status = 'unavailable', show_phone_number = 0, updated_at = ? WHERE farmer_id = ?`,
+          [now, farmerProfile.id]
+        );
+      }
+      // 5. Scrub and permanently deactivate user record
       Database.run(
         `UPDATE users SET
           name = 'Deleted Account',
+          username = 'deleted_' || id,
           email = 'deleted_' || id || '@halder.local',
           phone = 'deleted_' || id,
+          password_hash = ?,
           status = 'suspended',
           profile_image = '',
           updated_at = ?
          WHERE id = ?`,
-        [now, userId]
+        [randomDeadHash, now, userId]
       );
     });
 

@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS farmer_profiles (
   rating REAL NOT NULL DEFAULT 5.0 CHECK(rating >= 1.0 AND rating <= 5.0),
   total_orders INTEGER NOT NULL DEFAULT 0 CHECK(total_orders >= 0),
   total_listings_count INTEGER NOT NULL DEFAULT 0,
-  response_rate INTEGER NOT NULL DEFAULT 98,
+  response_rate INTEGER NOT NULL DEFAULT 0,
   joined_year INTEGER NOT NULL DEFAULT 2023,
   avatar TEXT DEFAULT '',
   cover_image TEXT DEFAULT '',
@@ -109,10 +109,10 @@ CREATE TABLE IF NOT EXISTS farmer_profiles (
   kyc_reviewed_at TEXT DEFAULT NULL,
   kyc_rejection_reason TEXT DEFAULT '',
   specialty_crops TEXT DEFAULT '[]',
-  farm_size_acres REAL DEFAULT 5.0,
-  organic_certification_body TEXT DEFAULT 'NPOP Certified Organic',
-  water_source TEXT DEFAULT 'Natural Rainwater & Deep Aquifer',
-  experience_years INTEGER DEFAULT 10,
+  farm_size_acres REAL DEFAULT NULL,
+  organic_certification_body TEXT DEFAULT '',
+  water_source TEXT DEFAULT '',
+  experience_years INTEGER DEFAULT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

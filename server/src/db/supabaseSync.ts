@@ -509,10 +509,44 @@ export function createSupabaseMiddleware(getLocalDb: () => DatabaseSync) {
           flushed = true;
           const pendingTables = Array.from(ctx.touchedTables);
           ctx.touchedTables.clear();
-          flushTablesToSupabase(localDb, pendingTables)
-            .catch((err) => console.error('[Supabase] Write flush error:', err?.message || err))
-            .finally(() => {
+
+          const flushWithRetry = async () => {
+            let lastErr: any;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                await flushTablesToSupabase(localDb, pendingTables);
+                return;
+              } catch (err) {
+                lastErr = err;
+                if (attempt < 2) {
+                  await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+                }
+              }
+            }
+            throw lastErr;
+          };
+
+          flushWithRetry()
+            .then(() => {
               origEnd(...args);
+            })
+            .catch((err) => {
+              console.error('[Supabase] Write flush failed after retries:', err?.message || err);
+              if (!res.headersSent && res.statusCode < 400) {
+                const payload = JSON.stringify({
+                  success: false,
+                  error: {
+                    code: 'CLOUD_SYNC_FAILED',
+                    message: 'Changes could not be saved to the cloud database. Please retry.',
+                  },
+                });
+                res.statusCode = 503;
+                res.setHeader('Content-Type', 'application/json');
+                res.setHeader('Content-Length', Buffer.byteLength(payload));
+                origEnd(payload);
+              } else {
+                origEnd(...args);
+              }
             });
           return res;
         };

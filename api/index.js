@@ -36078,8 +36078,40 @@ function createSupabaseMiddleware(getLocalDb) {
         flushed = true;
         const pendingTables = Array.from(ctx.touchedTables);
         ctx.touchedTables.clear();
-        flushTablesToSupabase(localDb, pendingTables).catch((err) => console.error("[Supabase] Write flush error:", err?.message || err)).finally(() => {
+        const flushWithRetry = async () => {
+          let lastErr;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              await flushTablesToSupabase(localDb, pendingTables);
+              return;
+            } catch (err) {
+              lastErr = err;
+              if (attempt < 2) {
+                await new Promise((r5) => setTimeout(r5, 200 * (attempt + 1)));
+              }
+            }
+          }
+          throw lastErr;
+        };
+        flushWithRetry().then(() => {
           origEnd(...args);
+        }).catch((err) => {
+          console.error("[Supabase] Write flush failed after retries:", err?.message || err);
+          if (!res.headersSent && res.statusCode < 400) {
+            const payload = JSON.stringify({
+              success: false,
+              error: {
+                code: "CLOUD_SYNC_FAILED",
+                message: "Changes could not be saved to the cloud database. Please retry."
+              }
+            });
+            res.statusCode = 503;
+            res.setHeader("Content-Type", "application/json");
+            res.setHeader("Content-Length", Buffer.byteLength(payload));
+            origEnd(payload);
+          } else {
+            origEnd(...args);
+          }
         });
         return res;
       };
@@ -76269,6 +76301,21 @@ var init_storageService = __esm({
       static async uploadBuffer(buffer, originalFilename, mimeType, folder = "produce", baseUrl = env.PUBLIC_SERVER_URL) {
         const ext = path3.extname(originalFilename) || ".jpg";
         const filename = `${folder}/${v4_default()}${ext}`;
+        const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+        const ALLOWED_TYPES = /* @__PURE__ */ new Set([
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "image/gif",
+          ...folder === "kyc" ? ["application/pdf"] : []
+        ]);
+        const normalizedMime = (mimeType || "").toLowerCase().trim();
+        if (!ALLOWED_TYPES.has(normalizedMime)) {
+          throw new Error(`Unsupported file type: ${mimeType || "unknown"}.`);
+        }
+        if (!buffer || buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+          throw new Error("File must be non-empty and under 10 MB.");
+        }
         const supabaseUrl = (process.env.SUPABASE_URL || env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
         const supabaseKey = (process.env.SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || "").trim();
         if (supabaseUrl && supabaseKey) {
@@ -76312,17 +76359,9 @@ var init_storageService = __esm({
           }
         }
         if (process.env.VERCEL) {
-          try {
-            const vTmpDir = path3.join("/tmp", "uploads", folder);
-            if (!fs2.existsSync(vTmpDir)) {
-              fs2.mkdirSync(vTmpDir, { recursive: true });
-            }
-            const vLocalPath = path3.join(vTmpDir, path3.basename(filename));
-            fs2.writeFileSync(vLocalPath, buffer);
-            return `${baseUrl}/uploads/${folder}/${path3.basename(filename)}`;
-          } catch {
-            return `data:${mimeType};base64,${buffer.toString("base64")}`;
-          }
+          throw new Error(
+            "Persistent cloud storage upload failed. Configure Supabase Storage or S3 credentials and retry."
+          );
         }
         try {
           const localDir = path3.join(env.UPLOAD_DIR, folder);
@@ -86839,12 +86878,15 @@ var AuthService = class {
   static async deleteAccount(userId, passwordConfirm) {
     const user = Database.get("SELECT id, password_hash, role FROM users WHERE id = ?", [userId]);
     if (!user) throw AppError.notFound("User not found");
-    if (passwordConfirm) {
-      const isValid3 = await CryptoUtil.comparePassword(passwordConfirm, user.password_hash);
-      if (!isValid3) {
-        throw AppError.unauthorized("Incorrect password. Account deletion aborted.");
-      }
+    if (!passwordConfirm || !passwordConfirm.trim()) {
+      throw AppError.badRequest("Password confirmation is required to delete your account.");
     }
+    const isValid3 = await CryptoUtil.comparePassword(passwordConfirm, user.password_hash);
+    if (!isValid3) {
+      throw AppError.unauthorized("Incorrect password. Account deletion aborted.");
+    }
+    const randomDeadHash = await CryptoUtil.hashPassword(CryptoUtil.generateRandomString(32));
+    const now = (/* @__PURE__ */ new Date()).toISOString();
     Database.transaction(() => {
       const cart = Database.get("SELECT id FROM carts WHERE user_id = ?", [userId]);
       if (cart) {
@@ -86855,18 +86897,54 @@ var AuthService = class {
       Database.run("DELETE FROM device_tokens WHERE user_id = ?", [userId]);
       Database.run("DELETE FROM favorites WHERE user_id = ?", [userId]);
       Database.run("DELETE FROM customer_addresses WHERE customer_id = ?", [userId]);
+      Database.run("DELETE FROM saved_searches WHERE user_id = ?", [userId]);
+      Database.run("DELETE FROM auth_identities WHERE user_id = ?", [userId]);
       Database.run("DELETE FROM customer_profiles WHERE user_id = ?", [userId]);
-      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const farmerProfile = Database.get("SELECT id FROM farmer_profiles WHERE user_id = ?", [userId]);
+      if (farmerProfile) {
+        Database.run(
+          `UPDATE farmer_profiles SET
+            farm_name = 'Deleted Farm',
+            description = '',
+            location = '',
+            avatar = '',
+            cover_image = '',
+            bank_account_name = '',
+            bank_account_number = '',
+            bank_ifsc = '',
+            bank_name = '',
+            upi_id = '',
+            kyc_document_type = '',
+            kyc_document_number = '',
+            kyc_document_url = '',
+            kyc_submitted_at = NULL,
+            kyc_reviewed_at = NULL,
+            kyc_rejection_reason = '',
+            specialty_crops = '[]',
+            organic_certification_body = '',
+            water_source = '',
+            verification_status = 'rejected',
+            updated_at = ?
+           WHERE id = ?`,
+          [now, farmerProfile.id]
+        );
+        Database.run(
+          `UPDATE products SET status = 'unavailable', show_phone_number = 0, updated_at = ? WHERE farmer_id = ?`,
+          [now, farmerProfile.id]
+        );
+      }
       Database.run(
         `UPDATE users SET
           name = 'Deleted Account',
+          username = 'deleted_' || id,
           email = 'deleted_' || id || '@halder.local',
           phone = 'deleted_' || id,
+          password_hash = ?,
           status = 'suspended',
           profile_image = '',
           updated_at = ?
          WHERE id = ?`,
-        [now, userId]
+        [randomDeadHash, now, userId]
       );
     });
     logAuditEvent(userId, user.role, "ACCOUNT_DELETED", "users", userId);
@@ -100040,7 +100118,7 @@ CREATE TABLE IF NOT EXISTS farmer_profiles (
   rating REAL NOT NULL DEFAULT 5.0 CHECK(rating >= 1.0 AND rating <= 5.0),
   total_orders INTEGER NOT NULL DEFAULT 0 CHECK(total_orders >= 0),
   total_listings_count INTEGER NOT NULL DEFAULT 0,
-  response_rate INTEGER NOT NULL DEFAULT 98,
+  response_rate INTEGER NOT NULL DEFAULT 0,
   joined_year INTEGER NOT NULL DEFAULT 2023,
   avatar TEXT DEFAULT '',
   cover_image TEXT DEFAULT '',
@@ -100056,10 +100134,10 @@ CREATE TABLE IF NOT EXISTS farmer_profiles (
   kyc_reviewed_at TEXT DEFAULT NULL,
   kyc_rejection_reason TEXT DEFAULT '',
   specialty_crops TEXT DEFAULT '[]',
-  farm_size_acres REAL DEFAULT 5.0,
-  organic_certification_body TEXT DEFAULT 'NPOP Certified Organic',
-  water_source TEXT DEFAULT 'Natural Rainwater & Deep Aquifer',
-  experience_years INTEGER DEFAULT 10,
+  farm_size_acres REAL DEFAULT NULL,
+  organic_certification_body TEXT DEFAULT '',
+  water_source TEXT DEFAULT '',
+  experience_years INTEGER DEFAULT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

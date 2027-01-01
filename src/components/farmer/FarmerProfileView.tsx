@@ -249,25 +249,25 @@ export const FarmerProfileView: React.FC = () => {
           <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
             <span>Soil Accreditation:</span>
             <span className="font-bold text-zinc-900 dark:text-white">
-              {profile?.organicCertificationBody || 'NPOP Certified Organic'}
+              {profile?.organicCertificationBody?.trim() || 'Not provided'}
             </span>
           </div>
           <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
             <span>Total Farm Area:</span>
             <span className="font-bold text-zinc-900 dark:text-white">
-              {profile?.farmSizeAcres || 8.5} Acres
+              {profile?.farmSizeAcres != null ? `${profile.farmSizeAcres} Acres` : 'Not provided'}
             </span>
           </div>
           <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
             <span>Water Source:</span>
             <span className="font-bold text-zinc-900 dark:text-white">
-              {profile?.waterSource || 'Natural Rainwater & Deep Aquifer'}
+              {profile?.waterSource?.trim() || 'Not provided'}
             </span>
           </div>
           <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
             <span>Farming Experience:</span>
             <span className="font-bold text-emerald-600 dark:text-emerald-400">
-              {profile?.experienceYears || 10}+ Years
+              {profile?.experienceYears != null ? `${profile.experienceYears} Years` : 'Not provided'}
             </span>
           </div>
         </div>
