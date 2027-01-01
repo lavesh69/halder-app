@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { useApp } from '../context/appContextUtils';
 
@@ -40,7 +40,8 @@ export function useAndroidHardware() {
   } = useApp();
 
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [backPressedOnce, setBackPressedOnce] = useState(false);
+  const backPressedOnceRef = useRef(false);
+  const backResetTimerRef = useRef<number | null>(null);
 
   // 1. Network Connectivity Monitoring
   useEffect(() => {
@@ -65,6 +66,7 @@ export function useAndroidHardware() {
   // 2. Hardware Back Button & Web Browser History Navigation
   useEffect(() => {
     let listenerHandle: any = null;
+    let isDisposed = false;
 
     const closeTopModalOrStepBack = (): boolean => {
       // Priority 1: Close active modals
@@ -131,21 +133,30 @@ export function useAndroidHardware() {
 
     const setupBackButton = async () => {
       try {
-        listenerHandle = await CapApp.addListener('backButton', () => {
+        const handle = await CapApp.addListener('backButton', () => {
           const handled = closeTopModalOrStepBack();
           if (!handled) {
             // Priority 3: Double-tap back to exit on root screen
-            if (!backPressedOnce) {
-              setBackPressedOnce(true);
-              showToast('Press back again to exit HALDER', 'info');
-              setTimeout(() => {
-                setBackPressedOnce(false);
+            if (!backPressedOnceRef.current) {
+              backPressedOnceRef.current = true;
+              showToast('Press back again to exit HALDHAR', 'info');
+              if (backResetTimerRef.current) {
+                window.clearTimeout(backResetTimerRef.current);
+              }
+              backResetTimerRef.current = window.setTimeout(() => {
+                backPressedOnceRef.current = false;
+                backResetTimerRef.current = null;
               }, 2500);
             } else {
               CapApp.exitApp();
             }
           }
         });
+        if (isDisposed) {
+          handle.remove();
+        } else {
+          listenerHandle = handle;
+        }
       } catch {
         // Fallback for non-Capacitor browser environments
       }
@@ -160,8 +171,13 @@ export function useAndroidHardware() {
     setupBackButton();
 
     return () => {
+      isDisposed = true;
       if (listenerHandle) {
         listenerHandle.remove();
+      }
+      if (backResetTimerRef.current) {
+        window.clearTimeout(backResetTimerRef.current);
+        backResetTimerRef.current = null;
       }
       window.removeEventListener('popstate', handleWebPopState);
     };
@@ -181,7 +197,6 @@ export function useAndroidHardware() {
     customerTab,
     farmerTab,
     role,
-    backPressedOnce,
     showToast,
     setBuyNowProduct,
     setCustomerTab,

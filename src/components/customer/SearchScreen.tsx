@@ -126,13 +126,7 @@ export const SearchScreen: React.FC = () => {
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      showToast('Voice Search: Listening for crop name...');
-      setIsListening(true);
-      setTimeout(() => {
-        setIsListening(false);
-        handleSearch('Tomatoes');
-        showToast('Recognized: "Tomatoes"');
-      }, 1500);
+      showToast('Voice search is not supported on this browser or device. Please type to search.', 'error');
       return;
     }
 
@@ -155,11 +149,24 @@ export const SearchScreen: React.FC = () => {
         }
       };
 
-      recognition.onerror = () => setIsListening(false);
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        const code = event?.error;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          showToast('Microphone permission denied. Please allow mic access in settings.', 'error');
+        } else if (code === 'audio-capture') {
+          showToast('No microphone detected on this device.', 'error');
+        } else if (code === 'no-speech') {
+          showToast('No speech detected. Please try again.', 'info');
+        } else if (code && code !== 'aborted') {
+          showToast('Voice search could not capture audio. Please type to search.', 'error');
+        }
+      };
       recognition.onend = () => setIsListening(false);
       recognition.start();
     } catch {
       setIsListening(false);
+      showToast('Could not start microphone. Please allow mic access and try again.', 'error');
     }
   };
 

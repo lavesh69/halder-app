@@ -466,7 +466,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .map((p) => ({ ...p, outsideFeed: true })),
       ]);
     } catch (e) {
-      console.warn('[HALDER Sync] Using cached local products:', e);
+      console.warn('[HALDER Sync] Failed to refresh listings for selected location:', e);
+      // Never show stale feed listings from a different location when offline or request fails.
+      if (requestId === feedRequest.current) {
+        setProducts((prev) =>
+          prev.filter((p) => ownFarmerId && p.farmerId === ownFarmerId).map((p) => ({ ...p, outsideFeed: true }))
+        );
+      }
     } finally {
       if (requestId === feedRequest.current) setIsLoadingProducts(false);
     }
@@ -515,12 +521,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {}
   }, [activeCity, ownFarmerId, searchRadiusKm, userCoordinates]);
 
+  const userCoordsRef = useRef(userCoordinates);
+  useEffect(() => {
+    userCoordsRef.current = userCoordinates;
+  }, [userCoordinates]);
+
+  // Refetch marketplace feed whenever location, coordinates, or search radius changes
   useEffect(() => {
     let isMounted = true;
     Promise.resolve().then(() => {
       if (isMounted) void refreshProducts();
     });
+    return () => { isMounted = false; };
+  }, [refreshProducts]);
 
+  // Load public categories and settings once on mount
+  useEffect(() => {
+    let isMounted = true;
     Promise.resolve().then(() => {
       if (isMounted) {
         void syncPublicMetadataToState(
@@ -530,7 +547,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
       }
     });
+    return () => { isMounted = false; };
+  }, []);
 
+  // Load authenticated user data once on mount or when login status changes (never duplicate on location change)
+  useEffect(() => {
+    let isMounted = true;
     async function syncUserData() {
       const token = localStorage.getItem('halder-auth-token');
       if (!token) return;
@@ -554,7 +576,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               limit: 50,
             }).then((ownRes) => {
               if (isMounted && Array.isArray(ownRes?.products)) {
-                const own = ownRes.products.map((p: any) => mapBackendProduct(p, userCoordinates));
+                const own = ownRes.products.map((p: any) => mapBackendProduct(p, userCoordsRef.current));
                 setProducts((prev) => {
                   const visible = new Set(prev.filter((p) => !p.outsideFeed).map((p) => p.id));
                   return [
@@ -670,7 +692,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (isMounted) void syncUserData();
     });
     return () => { isMounted = false; };
-  }, [refreshProducts, userCoordinates, isLoggedIn]);
+  }, [isLoggedIn]);
 
   const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'success') => {
     const id = Date.now().toString();
@@ -1455,10 +1477,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const primaryProduct = itemsToOrder[0]?.product;
     const farmerInfo = {
-      id: primaryProduct?.farmerId || 'farmer-1',
-      name: primaryProduct?.farmerName || 'Rajesh Kumar',
-      phone: '+91 98450 12345',
-      farm: primaryProduct?.farmName || 'Green Valley Farm',
+      id: primaryProduct?.farmerId || '',
+      name: primaryProduct?.farmerName || 'Seller',
+      phone: primaryProduct?.farmerPhone || '',
+      farm: primaryProduct?.farmName || '',
     };
 
     const newOrder: Order = {

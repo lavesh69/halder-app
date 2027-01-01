@@ -141,7 +141,15 @@ export const MarketplaceHome: React.FC = () => {
           }
         };
 
-        recognition.onerror = () => {
+        recognition.onerror = (event: any) => {
+          const code = event?.error;
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            showToast('Microphone permission denied. Please allow mic access in settings.', 'error');
+          } else if (code === 'audio-capture') {
+            showToast('No microphone detected on this device.', 'error');
+          } else if (code === 'no-speech') {
+            showToast('No speech detected. Please try again.', 'info');
+          }
           setIsSearchScreenOpen(true);
         };
 
@@ -149,10 +157,12 @@ export const MarketplaceHome: React.FC = () => {
         return;
       } catch (err) {
         console.warn('SpeechRecognition error:', err);
+        showToast('Could not start microphone. Please type to search.', 'error');
       }
+    } else {
+      showToast('Voice search is not supported on this browser or device. Please type to search.', 'error');
     }
     setIsSearchScreenOpen(true);
-    showToast('🎙️ Voice input ready in search bar', 'info');
   };
 
   const isCitySelected = Boolean(activeCity && activeCity !== 'All India' && activeCity !== 'All');
