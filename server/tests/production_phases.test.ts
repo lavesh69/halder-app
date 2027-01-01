@@ -8,6 +8,8 @@ import { StorageService } from '../src/services/storageService';
 import { PhonePeService } from '../src/services/phonepeService';
 import { PaytmService } from '../src/services/paytmService';
 import { Database } from '../src/db/database';
+import { runMigrations } from '../src/db/migrate';
+import { seedDatabase } from '../src/db/seed';
 import { CryptoUtil } from '../src/utils/crypto';
 
 const TEST_PORT = 5097;
@@ -68,6 +70,9 @@ async function runProductionSuite() {
     console.error(`  ❌ [FAIL] ${msg}:`, err?.message || err);
     failed++;
   }
+
+  runMigrations();
+  await seedDatabase();
 
   server = http.createServer(app);
   await new Promise<void>((resolve) => {
@@ -229,11 +234,21 @@ async function runProductionSuite() {
     console.log('\n--- PHASE 4: App Store Release & Android Production Signing ---');
 
     try {
-      const keystorePath = path.join(process.cwd(), 'android', 'app', 'halder-release.jks');
-      assert.ok(fs.existsSync(keystorePath), 'halder-release.jks keystore must exist');
-      const stat = fs.statSync(keystorePath);
-      assert.ok(stat.size > 1000, 'Keystore must be non-empty valid binary');
-      pass('10. Production Android release keystore (halder-release.jks) present and valid');
+      const configuredKeystorePath = process.env.KEYSTORE_PATH
+        ? path.resolve(process.env.KEYSTORE_PATH)
+        : path.join(process.cwd(), 'android', 'app', 'halder-release.jks');
+      if (fs.existsSync(configuredKeystorePath)) {
+        const stat = fs.statSync(configuredKeystorePath);
+        assert.ok(stat.size > 1000, 'Keystore must be non-empty valid binary');
+        pass('10. Production Android release keystore present and valid');
+      } else if (process.env.CI === 'true' && !process.env.KEYSTORE_PATH) {
+        // Private release keystores must never be committed to git; verify .gitignore blocks them
+        const gitignore = fs.readFileSync(path.join(process.cwd(), '.gitignore'), 'utf8');
+        assert.ok(gitignore.includes('*.jks'), '.gitignore must exclude *.jks release keystores');
+        pass('10. Release keystore safely excluded from git (.gitignore blocks *.jks; supply KEYSTORE_PATH via CI secrets for signed release)');
+      } else {
+        assert.fail(`halder-release.jks keystore must exist at ${configuredKeystorePath}`);
+      }
     } catch (e) {
       fail('10. Release keystore check', e);
     }
