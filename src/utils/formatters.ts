@@ -165,3 +165,13 @@ export const matchesSearchQuery = (product: any, rawQuery: string): boolean => {
 
   return false;
 };
+
+// Older saved alerts may still include a rate from a previous app version.
+export function listingAlertText(type: string, message: string) {
+  if (!['alert', 'requirement', 'quotation', 'offer', 'negotiation', 'deal'].includes(type)) return message;
+  return message
+    .replace(/ Target: ₹(?:Open|[\d,.]+)\. /g, ' ')
+    .replace(/ at ₹[\d,.]+\/[^\s.]+/g, '')
+    .replace(/ of ₹[\d,.]+\/[^\s.]+/g, '')
+    .replace(/offered ₹[\d,.]+\/[^\s.]+/g, 'sent an offer');
+}

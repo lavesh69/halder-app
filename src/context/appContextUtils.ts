@@ -214,7 +214,6 @@ export interface AppContextType {
 
   toggleProductAvailability: (productId: string) => void;
   toggleProductSold: (productId: string) => void;
-  updateProductPrice: (productId: string, newPrice: number) => void;
   updateProduct: (productId: string, updates: Partial<Product>) => void;
   bulkUpdateProducts: (productIds: string[], updates: Partial<Product>) => void;
   bulkDeleteProducts: (productIds: string[]) => void;

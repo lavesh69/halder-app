@@ -222,7 +222,7 @@ export const FarmerProfileView: React.FC = () => {
                 )}
               </div>
               <span className="text-[11px] text-zinc-500">
-                Manage, edit price, boost, and track views of your listed crop ads
+                Edit your listings, manage stock, and track views
               </span>
             </div>
           </div>

@@ -680,7 +680,7 @@ export const ListingDetailModal: React.FC = () => {
                   <div className="space-y-2">
                     {[
                       'Fraud or advance payment scam',
-                      'Incorrect price or misleading photos',
+                      'Incorrect details or misleading photos',
                       'Produce/item is already sold or unavailable',
                       'Inappropriate, offensive, or spam content',
                     ].map((reason) => (

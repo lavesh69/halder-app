@@ -88697,7 +88697,7 @@ var SmartAlertService = class {
           notifId,
           s2.user_id,
           `Fresh Listing Alert: ${product.name}`,
-          `New produce matching your alert "${s2.search_name}" was posted: ${product.name} at \u20B9${product.price}/${product.unit} by ${product.farm_name}.`,
+          `New produce matching your alert "${s2.search_name}" was posted: ${product.name} by ${product.farm_name}.`,
           now
         ]
       );
@@ -88732,7 +88732,7 @@ var SmartAlertService = class {
             notifId,
             f5.user_id,
             `New Buyer Demand: ${req.product_name} (${req.required_quantity} ${req.unit})`,
-            `A buyer in ${req.location} (${Math.round(dist)} km away) is looking for ${req.required_quantity} ${req.unit} of ${req.product_name}. Target: \u20B9${req.target_price || "Open"}. Submit your quotation!`,
+            `A buyer in ${req.location} (${Math.round(dist)} km away) is looking for ${req.required_quantity} ${req.unit} of ${req.product_name}. Submit your quotation!`,
             now
           ]
         );
@@ -94396,7 +94396,7 @@ router9.get("/db-snapshot", async (req, res, next) => {
          FROM users ORDER BY created_at DESC LIMIT 100`
       ),
       products: safeQuery(
-        `SELECT id, farmer_id, category_id, name, price, unit, available_quantity, city, location, status, moderation_status, views_count, created_at
+        `SELECT id, farmer_id, category_id, name, unit, available_quantity, city, location, status, moderation_status, views_count, created_at
          FROM products ORDER BY created_at DESC LIMIT 100`
       ),
       farmer_profiles: safeQuery(
@@ -98097,7 +98097,7 @@ var RequirementService = class {
         `notif-${v4_default().slice(0, 8)}`,
         req.buyer_id,
         `New Quotation Received: ${req.product_name}`,
-        `Farmer ${farmerUser?.name || "Kisan"} submitted a quotation of \u20B9${data.proposedPrice}/${data.unit || req.unit} for your requirement (${quoteNumber}).`,
+        `Farmer ${farmerUser?.name || "Kisan"} submitted a quotation for your requirement (${quoteNumber}).`,
         now
       ]
     );
@@ -98218,7 +98218,7 @@ var RequirementService = class {
             `notif-${v4_default().slice(0, 8)}`,
             quote.farmer_user_id,
             "Quotation Accepted! \u{1F389}",
-            `Your quotation of \u20B9${quote.proposed_price}/${quote.unit} was accepted by the buyer! Tap to coordinate delivery or pickup.`,
+            `Your quotation was accepted by the buyer! Tap to coordinate delivery or pickup.`,
             now
           ]
         );
@@ -98247,7 +98247,7 @@ var RequirementService = class {
             `notif-${v4_default().slice(0, 8)}`,
             quote.farmer_user_id,
             "Counter-Offer on Quotation",
-            `The buyer proposed a counter-price of \u20B9${counterPrice}/${quote.unit} on your quotation. Tap to review.`,
+            `The buyer proposed a counter-offer on your quotation. Tap to review.`,
             now
           ]
         );
@@ -98566,7 +98566,7 @@ var NegotiationService = class {
           `notif-${v4_default().slice(0, 8)}`,
           product.farmer_user_id,
           `New Price Offer: ${dealRef}`,
-          `Buyer ${buyer?.name || "Customer"} offered \u20B9${data.proposedPrice}/${product.unit} for ${data.quantity} ${product.unit} of "${product.name}".`,
+          `Buyer ${buyer?.name || "Customer"} sent an offer for ${data.quantity} ${product.unit} of "${product.name}".`,
           now
         ]
       );
@@ -98749,7 +98749,7 @@ var NegotiationService = class {
           recipientUserId,
           isBuyer ? "farmer" : "customer",
           `Counter-Offer: ${thread.deal_reference_id}`,
-          `${sender?.name || "Party"} sent a counter-offer of \u20B9${data.proposedPrice}/${thread.unit}.`,
+          `${sender?.name || "Party"} sent a counter-offer.`,
           now
         ]
       );
@@ -98844,7 +98844,7 @@ var NegotiationService = class {
           recipientUserId,
           isBuyer ? "farmer" : "customer",
           `Deal Agreed: ${thread.deal_reference_id}! \u{1F91D}`,
-          `Offer accepted for ${thread.quantity} ${thread.unit} of "${thread.product_name}" at \u20B9${finalPrice}/${thread.unit}. View Deal Summary.`,
+          `Offer accepted for ${thread.quantity} ${thread.unit} of "${thread.product_name}". View Deal Summary.`,
           now
         ]
       );

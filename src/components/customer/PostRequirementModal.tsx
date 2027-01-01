@@ -51,7 +51,6 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
   const [category, setCategory] = useState<ProductCategory>('Vegetables');
   const [quantity, setQuantity] = useState<number | ''>('');
   const [unit, setUnit] = useState('quintal');
-  const [targetPrice, setTargetPrice] = useState<number | ''>('');
   const [isNegotiable, setIsNegotiable] = useState(true);
   const [requiredDate, setRequiredDate] = useState('');
   const [qualityGrade, setQualityGrade] = useState(QUALITY_GRADES[0]);
@@ -88,7 +87,6 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
         category,
         quantity: Number(quantity),
         unit,
-        targetPrice: targetPrice ? Number(targetPrice) : undefined,
         isNegotiable,
         requiredDate: requiredDate || undefined,
         qualityGrade,
@@ -106,7 +104,6 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
       onCreated?.(created);
       setProductName('');
       setQuantity('');
-      setTargetPrice('');
       onClose();
     } catch (error: any) {
       showToast(error.message || 'Could not post. Please try again.', 'error');
@@ -194,37 +191,20 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
             </div>
           </div>
 
-          {/* Quantity & Target Budget */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300 block mb-1">
-                Required Quantity *
-              </label>
-              <input
-                type="number"
-                required
-                min="0.1"
-                step="any"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value === '' ? '' : Number(e.target.value))}
-                placeholder={`Quantity in ${unit}`}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300 block mb-1">
-                Target Budget / {unit} (₹)
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={targetPrice}
-                onChange={(e) => setTargetPrice(e.target.value === '' ? '' : Number(e.target.value))}
-                placeholder="Target price (Optional)"
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-emerald-500"
-              />
-            </div>
+          <div>
+            <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300 block mb-1">
+              Required Quantity *
+            </label>
+            <input
+              type="number"
+              required
+              min="0.1"
+              step="any"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value === '' ? '' : Number(e.target.value))}
+              placeholder={`Quantity in ${unit}`}
+              className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-emerald-500"
+            />
           </div>
 
           <div className="flex items-center gap-2">
@@ -236,7 +216,7 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
               className="w-4 h-4 text-emerald-600 rounded-md focus:ring-emerald-500"
             />
             <label htmlFor="isNegotiableReq" className="text-xs text-zinc-700 dark:text-zinc-300 font-medium cursor-pointer">
-              {t('requirement.negotiable_note')}
+              {t('ads.negotiable')}
             </label>
           </div>
 

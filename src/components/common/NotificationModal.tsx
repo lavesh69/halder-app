@@ -1,3 +1,4 @@
+import { listingAlertText } from '../../utils/formatters';
 import React, { useState } from 'react';
 import { useApp } from '../../context/appContextUtils';
 import { useTranslation } from '../../i18n';
@@ -155,7 +156,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = () => {
               <Bell className="w-8 h-8 text-zinc-300 mx-auto" />
               <p className="font-bold text-zinc-700 dark:text-zinc-300">No notifications here</p>
               <p className="text-zinc-400 text-[11px]">
-                Updates on farm offers, crop price alerts, and buyer demands will appear here.
+                Updates on farm offers, crop alerts, and buyer demands will appear here.
               </p>
             </div>
           ) : (
@@ -205,7 +206,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = () => {
                       </span>
                     </div>
                     <p className="text-zinc-600 dark:text-zinc-300 mt-0.5 leading-relaxed">
-                      {notif.message}
+                      {listingAlertText(notif.type, notif.message)}
                     </p>
                   </div>
                 </div>

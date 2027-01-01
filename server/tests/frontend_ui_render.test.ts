@@ -161,6 +161,13 @@ async function runFrontendUiTests() {
     }
   });
 
+  const { listingAlertText } = await import('../../src/utils/formatters');
+  testCase('Saved listing alerts hide old rates and leave private chats alone', () => {
+    assert.strictEqual(listingAlertText('alert', 'Apples at ₹120.50/kg by Asha.'), 'Apples by Asha.');
+    assert.strictEqual(listingAlertText('requirement', 'Tomatoes. Target: ₹30. Submit your quotation!'), 'Tomatoes. Submit your quotation!');
+    assert.strictEqual(listingAlertText('chat', 'Apples at ₹120/kg'), 'Apples at ₹120/kg');
+  });
+
   testCase('2. ListingCard hides produce currency prices in buyer views', () => {
     const sampleProduct: Product = {
       id: 'prod-ui-1',
@@ -190,6 +197,10 @@ async function runFrontendUiTests() {
     const htmlGrid = renderToStaticMarkup(
       wrapWithProviders(React.createElement(ListingCard, { product: sampleProduct, variant: 'compact-grid' }))
     );
+    const horizontal = renderToStaticMarkup(
+      wrapWithProviders(React.createElement(ListingCard, { product: sampleProduct, variant: 'horizontal' }))
+    );
+    assert(horizontal.includes('Fresh Red Tomatoes') && !horizontal.includes('₹'));
     assert(htmlFeed.includes('Fresh Red Tomatoes'));
     assert(htmlGrid.includes('Fresh Red Tomatoes'));
     assert(!htmlFeed.includes('₹'), 'Buyer feed card must not expose ₹ produce price');

@@ -104,7 +104,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ orderId, onClose }) 
                     <th className="py-2">Item Description</th>
                     <th className="py-2 text-center">HSN</th>
                     <th className="py-2 text-center">Qty</th>
-                    <th className="py-2 text-right">Rate</th>
                     <th className="py-2 text-right">Amount</th>
                   </tr>
                 </thead>
@@ -124,9 +123,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ orderId, onClose }) 
                       </td>
                       <td className="py-2 text-center text-zinc-700 dark:text-zinc-300">
                         {it.quantity} {it.product.unit}
-                      </td>
-                      <td className="py-2 text-right text-zinc-500 dark:text-zinc-400">
-                        {formatCurrency(it.product.price)}
                       </td>
                       <td className="py-2 text-right font-bold text-zinc-900 dark:text-white">
                         {formatCurrency(it.subtotal)}

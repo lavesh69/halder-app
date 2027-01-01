@@ -21,14 +21,14 @@ import {
 } from 'lucide-react';
 
 const photoPresets = [
-  { name: 'Red Tomatoes', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg', price: 40 },
-  { name: 'Fresh Spinach', url: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg', price: 30 },
-  { name: 'Farm Potatoes', url: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg', price: 35 },
-  { name: 'Desi Cow Milk', url: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=600&auto=format&fit=crop&q=80', cat: 'Dairy', unit: 'litre', price: 75 },
-  { name: 'Mountain Honey', url: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=600&auto=format&fit=crop&q=80', cat: 'Organic', unit: 'box', price: 350 },
-  { name: 'Green Peas', url: 'https://images.unsplash.com/photo-1587735243615-c03f25aaff15?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg', price: 80 },
-  { name: 'Basmati Paddy', url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&auto=format&fit=crop&q=80', cat: 'Grains', unit: 'quintal', price: 3800 },
-  { name: 'Tractor / Equipment', url: 'https://images.unsplash.com/photo-1594771804886-a933bb2d609b?w=600&auto=format&fit=crop&q=80', cat: 'Farm Equipment', unit: 'piece', price: 85000 },
+  { name: 'Red Tomatoes', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg' },
+  { name: 'Fresh Spinach', url: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg' },
+  { name: 'Farm Potatoes', url: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg' },
+  { name: 'Desi Cow Milk', url: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=600&auto=format&fit=crop&q=80', cat: 'Dairy', unit: 'litre' },
+  { name: 'Mountain Honey', url: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=600&auto=format&fit=crop&q=80', cat: 'Organic', unit: 'box' },
+  { name: 'Green Peas', url: 'https://images.unsplash.com/photo-1587735243615-c03f25aaff15?w=600&auto=format&fit=crop&q=80', cat: 'Vegetables', unit: 'kg' },
+  { name: 'Basmati Paddy', url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&auto=format&fit=crop&q=80', cat: 'Grains', unit: 'quintal' },
+  { name: 'Tractor / Equipment', url: 'https://images.unsplash.com/photo-1594771804886-a933bb2d609b?w=600&auto=format&fit=crop&q=80', cat: 'Farm Equipment', unit: 'piece' },
 ];
 
 const categories: ProductCategory[] = [
@@ -732,7 +732,7 @@ export const FastSellModal: React.FC = () => {
               <div className="flex items-center justify-between p-3.5 bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80">
                 <div>
                   <span className="text-xs font-bold text-zinc-900 dark:text-white block">
-                    {t('post_ad.price_negotiable')}
+                    {t('ads.negotiable')}
                   </span>
                   <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     Allows buyers to discuss bulk deals and rates directly via chat or call

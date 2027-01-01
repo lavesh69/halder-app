@@ -423,7 +423,7 @@ export class RequirementService {
         `notif-${uuidv4().slice(0, 8)}`,
         req.buyer_id,
         `New Quotation Received: ${req.product_name}`,
-        `Farmer ${farmerUser?.name || 'Kisan'} submitted a quotation of ₹${data.proposedPrice}/${data.unit || req.unit} for your requirement (${quoteNumber}).`,
+        `Farmer ${farmerUser?.name || 'Kisan'} submitted a quotation for your requirement (${quoteNumber}).`,
         now,
       ]
     );
@@ -569,7 +569,7 @@ export class RequirementService {
             `notif-${uuidv4().slice(0, 8)}`,
             quote.farmer_user_id,
             'Quotation Accepted! 🎉',
-            `Your quotation of ₹${quote.proposed_price}/${quote.unit} was accepted by the buyer! Tap to coordinate delivery or pickup.`,
+            `Your quotation was accepted by the buyer! Tap to coordinate delivery or pickup.`,
             now,
           ]
         );
@@ -602,7 +602,7 @@ export class RequirementService {
             `notif-${uuidv4().slice(0, 8)}`,
             quote.farmer_user_id,
             'Counter-Offer on Quotation',
-            `The buyer proposed a counter-price of ₹${counterPrice}/${quote.unit} on your quotation. Tap to review.`,
+            `The buyer proposed a counter-offer on your quotation. Tap to review.`,
             now,
           ]
         );

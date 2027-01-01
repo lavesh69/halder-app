@@ -210,7 +210,7 @@ export class SmartAlertService {
           notifId,
           s.user_id,
           `Fresh Listing Alert: ${product.name}`,
-          `New produce matching your alert "${s.search_name}" was posted: ${product.name} at ₹${product.price}/${product.unit} by ${product.farm_name}.`,
+          `New produce matching your alert "${s.search_name}" was posted: ${product.name} by ${product.farm_name}.`,
           now,
         ]
       );
@@ -253,7 +253,7 @@ export class SmartAlertService {
             notifId,
             f.user_id,
             `New Buyer Demand: ${req.product_name} (${req.required_quantity} ${req.unit})`,
-            `A buyer in ${req.location} (${Math.round(dist)} km away) is looking for ${req.required_quantity} ${req.unit} of ${req.product_name}. Target: ₹${req.target_price || 'Open'}. Submit your quotation!`,
+            `A buyer in ${req.location} (${Math.round(dist)} km away) is looking for ${req.required_quantity} ${req.unit} of ${req.product_name}. Submit your quotation!`,
             now,
           ]
         );

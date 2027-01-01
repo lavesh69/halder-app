@@ -292,7 +292,7 @@ export const FarmerDashboard: React.FC = () => {
                         }}
                         className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-xl text-xs font-bold hover:bg-zinc-200 transition"
                       >
-                        Edit Price
+                        {t('ads.edit_ad')}
                       </button>
                     </div>
                   </div>
@@ -332,7 +332,7 @@ export const FarmerDashboard: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                        📍 {dem.city || dem.location || 'Local Mandi'} • Target: {dem.target_price || dem.targetPrice ? `₹${dem.target_price || dem.targetPrice}/${dem.unit}` : 'Negotiable'}
+                        📍 {dem.city || dem.location || 'Local Mandi'}
                       </p>
                     </div>
 
@@ -413,7 +413,7 @@ export const FarmerDashboard: React.FC = () => {
             </div>
             <ul className="text-xs text-zinc-500 dark:text-zinc-400 space-y-1.5 list-disc list-inside">
               <li>Upload 2-3 clear photos in natural daylight.</li>
-              <li>Mention accurate harvest date and mandi fair price.</li>
+              <li>Mention the harvest date and available quantity.</li>
               <li>Respond quickly to buyer chats to close direct deals.</li>
             </ul>
             <button

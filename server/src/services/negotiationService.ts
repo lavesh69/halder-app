@@ -187,7 +187,7 @@ export class NegotiationService {
           `notif-${uuidv4().slice(0, 8)}`,
           product.farmer_user_id,
           `New Price Offer: ${dealRef}`,
-          `Buyer ${buyer?.name || 'Customer'} offered ₹${data.proposedPrice}/${product.unit} for ${data.quantity} ${product.unit} of "${product.name}".`,
+          `Buyer ${buyer?.name || 'Customer'} sent an offer for ${data.quantity} ${product.unit} of "${product.name}".`,
           now,
         ]
       );
@@ -396,7 +396,7 @@ export class NegotiationService {
           recipientUserId,
           isBuyer ? 'farmer' : 'customer',
           `Counter-Offer: ${thread.deal_reference_id}`,
-          `${sender?.name || 'Party'} sent a counter-offer of ₹${data.proposedPrice}/${thread.unit}.`,
+          `${sender?.name || 'Party'} sent a counter-offer.`,
           now,
         ]
       );
@@ -504,7 +504,7 @@ export class NegotiationService {
           recipientUserId,
           isBuyer ? 'farmer' : 'customer',
           `Deal Agreed: ${thread.deal_reference_id}! 🤝`,
-          `Offer accepted for ${thread.quantity} ${thread.unit} of "${thread.product_name}" at ₹${finalPrice}/${thread.unit}. View Deal Summary.`,
+          `Offer accepted for ${thread.quantity} ${thread.unit} of "${thread.product_name}". View Deal Summary.`,
           now,
         ]
       );

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useApp } from '../../context/appContextUtils';
-import { formatCurrency } from '../../utils/formatters';
 import { ApiClient } from '../../api/client';
 import { PushNotificationClient } from '../../services/pushNotificationClient';
 import { AdminBackendDataView } from './AdminBackendDataView';
@@ -37,7 +36,6 @@ import {
   Lock,
   ChevronRight,
   Check,
-  Edit2,
   Send,
   Download,
   UserPlus,
@@ -70,7 +68,6 @@ export const AdminDashboard: React.FC = () => {
     toggleProductAvailability,
     toggleProductFeatured,
     toggleProductUrgent,
-    updateProductPrice,
     setSelectedProduct,
     setSelectedFarmer,
     categories,
@@ -167,9 +164,6 @@ export const AdminDashboard: React.FC = () => {
   const [pushTitle, setPushTitle] = useState('');
   const [pushMessage, setPushMessage] = useState('');
   const [isSendingPush, setIsSendingPush] = useState(false);
-
-  const [editingProductPrice, setEditingProductPrice] = useState<{ id: string; name: string; price: number } | null>(null);
-  const [newPriceValue, setNewPriceValue] = useState('');
 
   const [isKillSwitchModalOpen, setIsKillSwitchModalOpen] = useState(false);
 
@@ -349,21 +343,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Handle Quick Price Update
-  const handleSavePriceEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingProductPrice) return;
-    const priceNum = parseFloat(newPriceValue);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      showToast('Please enter a valid price greater than 0', 'error');
-      return;
-    }
-    updateProductPrice(editingProductPrice.id, priceNum);
-    showToast(`Price for "${editingProductPrice.name}" updated to ₹${priceNum}`, 'success');
-    setEditingProductPrice(null);
-    setNewPriceValue('');
-  };
-
   // Handle Add User Form Submission
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -444,13 +423,12 @@ export const AdminDashboard: React.FC = () => {
 
   // Export Products / Listings to CSV
   const exportProductsToCSV = () => {
-    const headers = ['ID', 'Title', 'Farmer', 'Category', 'Price', 'Unit', 'Stock', 'Location', 'Featured', 'Urgent', 'Organic', 'Available'];
+    const headers = ['ID', 'Title', 'Farmer', 'Category', 'Unit', 'Stock', 'Location', 'Featured', 'Urgent', 'Organic', 'Available'];
     const rows = filteredProducts.map((p) => [
       `"${p.id}"`,
       `"${p.name.replace(/"/g, '""')}"`,
       `"${p.farmerName.replace(/"/g, '""')}"`,
       `"${p.category}"`,
-      p.price,
       `"${p.unit}"`,
       p.availableQuantity,
       `"${(p.location || '').replace(/"/g, '""')}"`,
@@ -1564,7 +1542,7 @@ export const AdminDashboard: React.FC = () => {
                 <span>Marketplace Listings & Classifieds Moderation ({filteredProducts.length} of {products.length})</span>
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                Inspect produce, farm machinery, livestock ads, feature worthy sellers, adjust prices, and remove fraudulent ads
+                Inspect produce, farm machinery, livestock ads, feature worthy sellers, and remove fraudulent ads
               </p>
             </div>
 
@@ -1679,9 +1657,6 @@ export const AdminDashboard: React.FC = () => {
                     <div>
                       <div className="flex items-start justify-between gap-1">
                         <h4 className="font-black text-sm text-zinc-900 dark:text-white line-clamp-1">{prod.name}</h4>
-                        <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 shrink-0">
-                          {prod.price > 0 ? `${formatCurrency(prod.price)} / ${prod.unit}` : 'Negotiable'}
-                        </span>
                       </div>
                       <p className="text-xs text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">
                         Farmer: {prod.farmerName} • 📍 {prod.location}
@@ -1702,18 +1677,6 @@ export const AdminDashboard: React.FC = () => {
                         title="Preview Public Mandi Ad"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                      </button>
-
-                      {/* Edit Price */}
-                      <button
-                        onClick={() => {
-                          setEditingProductPrice({ id: prod.id, name: prod.name, price: prod.price });
-                          setNewPriceValue(String(prod.price));
-                        }}
-                        className="p-1.5 bg-white dark:bg-zinc-700 hover:bg-zinc-100 text-zinc-700 dark:text-zinc-200 rounded-lg text-xs font-bold transition shadow-2xs"
-                        title="Edit Price"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
                       </button>
 
                       {/* Boost / Feature Override */}
@@ -2677,50 +2640,6 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* ========================================================================= */}
-      {/* MODAL 6: EDIT PRODUCT PRICE MODAL */}
-      {/* ========================================================================= */}
-      {editingProductPrice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-[#181F1A] rounded-3xl shadow-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
-            <h3 className="font-black text-sm text-zinc-900 dark:text-white">
-              Edit Price for "{editingProductPrice.name}"
-            </h3>
-
-            <form onSubmit={handleSavePriceEdit} className="space-y-3">
-              <div>
-                <label className="text-[10px] font-black uppercase text-zinc-400 block mb-1">New Price (₹)</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={newPriceValue}
-                  onChange={(e) => setNewPriceValue(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setEditingProductPrice(null)}
-                  className="flex-1 py-2 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-400"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition"
-                >
-                  Save Price
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-
 
       {/* ========================================================================= */}
       {/* MODAL 8: USER PROFILE DETAILS DRAWER */}

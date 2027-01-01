@@ -1676,18 +1676,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Listing updated successfully!', 'success');
   };
 
-  const updateProductPrice = (productId: string, newPrice: number) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === productId ? { ...p, price: newPrice } : p))
-    );
-    if (ApiClient.hasToken()) {
-      ApiClient.updateProduct(productId, { price: newPrice }).catch((e) =>
-        console.warn('[HALDER Sync] Price update server sync error:', e)
-      );
-    }
-    showToast(`Price updated to ₹${newPrice}`, 'success');
-  };
-
   const updateProductStatusAction = async (
     productId: string,
     action: 'pause' | 'resume' | 'mark_sold' | 'renew'
@@ -1949,7 +1937,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleProductAvailability,
         toggleProductSold,
         updateProduct,
-        updateProductPrice,
         bulkUpdateProducts,
         bulkDeleteProducts,
         deleteProduct,

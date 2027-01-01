@@ -84,7 +84,7 @@ router.get('/db-snapshot', async (req, res, next) => {
          FROM users ORDER BY created_at DESC LIMIT 100`
       ),
       products: safeQuery(
-        `SELECT id, farmer_id, category_id, name, price, unit, available_quantity, city, location, status, moderation_status, views_count, created_at
+        `SELECT id, farmer_id, category_id, name, unit, available_quantity, city, location, status, moderation_status, views_count, created_at
          FROM products ORDER BY created_at DESC LIMIT 100`
       ),
       farmer_profiles: safeQuery(

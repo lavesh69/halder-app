@@ -31,7 +31,6 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
   // Form fields
   const [queryText, setQueryText] = useState('');
   const [categoryName, setCategoryName] = useState('All');
-  const [maxPrice, setMaxPrice] = useState<number | ''>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchSearches = useCallback(async () => {
@@ -91,7 +90,6 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
         searchName: queryText.trim() || `${categoryName} Alert`,
         productQuery: queryText.trim() || undefined,
         categoryName: categoryName !== 'All' ? categoryName : undefined,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
         notificationFrequency: 'instant',
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -104,7 +102,6 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
       } catch {}
       showToast('Smart Alert created! You will be notified when matching produce is posted.', 'success');
       setQueryText('');
-      setMaxPrice('');
       setShowCreateForm(false);
       return;
     }
@@ -115,13 +112,11 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
         searchName: queryText.trim() || `${categoryName} Alert`,
         productQuery: queryText.trim() || undefined,
         categoryName: categoryName !== 'All' ? categoryName : undefined,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
         notificationFrequency: 'instant',
       });
 
       showToast('Smart Alert created! You will be notified when matching produce is posted.');
       setQueryText('');
-      setMaxPrice('');
       setShowCreateForm(false);
       await fetchSearches();
     } catch {
@@ -132,7 +127,6 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
         searchName: queryText.trim() || `${categoryName} Alert`,
         productQuery: queryText.trim() || undefined,
         categoryName: categoryName !== 'All' ? categoryName : undefined,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
         notificationFrequency: 'instant',
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -145,7 +139,6 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
       } catch {}
       showToast('Smart Alert created! You will be notified when matching produce is posted.', 'success');
       setQueryText('');
-      setMaxPrice('');
       setShowCreateForm(false);
     } finally {
       setIsSubmitting(false);
@@ -203,10 +196,10 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
             </div>
             <div>
               <h3 className="font-black text-base sm:text-lg text-zinc-900 dark:text-white">
-                {t('alerts.crop_price_title')}
+                {t('home.crop_alerts')}
               </h3>
               <p className="text-[11px] text-zinc-500">
-                Get notified automatically when fresh crops or bargain prices appear
+                Get notified when matching crops are listed
               </p>
             </div>
           </div>
@@ -228,7 +221,7 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
               className="w-full p-3 rounded-2xl border border-dashed border-emerald-400 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-50 transition"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Create New Crop / Price Alert</span>
+              <span>+ Create Crop Alert</span>
             </button>
           ) : (
             <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 space-y-3 animate-fade-in">
@@ -258,35 +251,19 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block mb-1">
-                    Category
-                  </label>
-                  <select
-                    value={categoryName}
-                    onChange={(e) => setCategoryName(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs text-zinc-900 dark:text-white"
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block mb-1">
-                    Max Price Limit (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(e.target.value === '' ? '' : Number(e.target.value))}
-                    placeholder="e.g. 50"
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs text-zinc-900 dark:text-white"
-                  />
-                </div>
+              <div>
+                <label className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block mb-1">
+                  Category
+                </label>
+                <select
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs text-zinc-900 dark:text-white"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
               </div>
 
               <button
@@ -333,9 +310,6 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
                       )}
                     </div>
                     <div className="flex items-center gap-3 text-xs text-zinc-500 mt-1">
-                      {s.maxPrice && (
-                        <span>Under ₹{s.maxPrice}</span>
-                      )}
                       <span>Alert: {s.notificationFrequency || s.alertFrequency || 'Instant'}</span>
                     </div>
                   </div>

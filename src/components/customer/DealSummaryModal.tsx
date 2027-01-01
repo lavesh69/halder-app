@@ -78,7 +78,6 @@ export const DealSummaryModal: React.FC<DealSummaryModalProps> = ({
   const handleShare = () => {
     const text = `🤝 HALDHAR Deal Agreement #${dealReferenceId}\n` +
       `Product: ${product.name} (${agreedTerms.quantity} ${agreedTerms.unit})\n` +
-      `Agreed Rate: ₹${agreedTerms.agreedPricePerUnit}/${agreedTerms.unit} (Total: ₹${agreedTerms.totalAmount})\n` +
       `Farmer: ${farmer.name} (${farmer.phone})\n` +
       `Buyer: ${buyer.name} (${buyer.phone})\n` +
       `Direct Farmer Payout • 0% Platform Fee on HALDHAR.`;
@@ -135,7 +134,7 @@ export const DealSummaryModal: React.FC<DealSummaryModalProps> = ({
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div className="text-xs">
               <span className="font-bold text-emerald-900 dark:text-emerald-200 block">
-                Direct Farmer Trade • Zero Platform Commission (₹0 Fee)
+                Direct Farmer Trade • Zero Platform Commission
               </span>
               <p className="text-emerald-800/90 dark:text-emerald-300/80 text-[11px] mt-0.5 leading-relaxed">
                 {commission?.message || 'Both parties trade directly. HALDHAR does not take a cut or hold your money.'}
@@ -174,12 +173,6 @@ export const DealSummaryModal: React.FC<DealSummaryModalProps> = ({
                 <span className="text-zinc-500 block">Agreed Quantity:</span>
                 <strong className="text-zinc-900 dark:text-white text-sm font-bold">
                   {agreedTerms.quantity} {agreedTerms.unit}
-                </strong>
-              </div>
-              <div>
-                <span className="text-zinc-500 block">Negotiated Rate:</span>
-                <strong className="text-emerald-600 dark:text-emerald-400 text-sm font-bold">
-                  ₹{agreedTerms.agreedPricePerUnit} / {agreedTerms.unit}
                 </strong>
               </div>
               {agreedTerms.deliveryPreference && (
