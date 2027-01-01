@@ -1,17 +1,23 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchAgroWeather, AgroWeatherInfo } from '../../utils/weather';
 import { Sun, CloudRain, Wind, Sparkles, RefreshCw } from 'lucide-react';
 
-export const WeatherAdvisoryWidget: React.FC<{ city?: string }> = ({ city = 'Dehradun' }) => {
+export const WeatherAdvisoryWidget: React.FC<{
+  city?: string;
+  coordinates?: { lat: number; lng: number } | null;
+}> = ({ city = 'Dehradun', coordinates }) => {
   const [weather, setWeather] = useState<AgroWeatherInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const latest = useRef(0);
   const loadWeather = useCallback(async () => {
+    const request = ++latest.current;
     setLoading(true);
-    const data = await fetchAgroWeather(city);
+    const data = await fetchAgroWeather(city, coordinates);
+    if (request !== latest.current) return;
     setWeather(data);
     setLoading(false);
-  }, [city]);
+  }, [city, coordinates]);
 
   useEffect(() => {
     let active = true;
@@ -23,7 +29,7 @@ export const WeatherAdvisoryWidget: React.FC<{ city?: string }> = ({ city = 'Deh
     };
   }, [loadWeather]);
 
-  if (!weather && loading) {
+  if (loading) {
     return (
       <div className="p-4 bg-white dark:bg-[#1B201D] rounded-3xl border border-zinc-200 dark:border-zinc-800 animate-pulse text-xs">
         Loading live farm weather...
@@ -31,7 +37,12 @@ export const WeatherAdvisoryWidget: React.FC<{ city?: string }> = ({ city = 'Deh
     );
   }
 
-  if (!weather) return null;
+  if (!weather) return (
+    <div className="flex items-center justify-between rounded-2xl p-4 text-sm bg-zinc-100 dark:bg-zinc-800">
+      <span>{city === 'All India' ? 'Choose a city to see local weather.' : 'Weather unavailable for ' + city}</span>
+      <button onClick={loadWeather} className="font-semibold underline">Retry</button>
+    </div>
+  );
 
   return (
     <div className="p-4 bg-zinc-900 bg-gradient-to-br from-emerald-950 via-emerald-900 to-zinc-900 text-white rounded-3xl shadow-soft space-y-3">

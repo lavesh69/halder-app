@@ -232,6 +232,9 @@ export class AuthService {
       farmerProfile = Database.get<any>('SELECT * FROM farmer_profiles WHERE user_id = ?', [user.id]);
     }
 
+    user.farmerProfileId = farmerProfile?.id ?? Database.get<{ id: string }>(
+      'SELECT id FROM farmer_profiles WHERE user_id = ?', [user.id]
+    )?.id;
     return { user, farmerProfile };
   }
 

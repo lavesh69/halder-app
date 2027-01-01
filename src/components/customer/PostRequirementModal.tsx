@@ -44,7 +44,7 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
   onClose,
   onCreated,
 }) => {
-  const { showToast } = useApp();
+  const { showToast, setIsLoginModalOpen } = useApp();
   const { t } = useTranslation();
 
   const [productName, setProductName] = useState('');
@@ -57,9 +57,9 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
   const [qualityGrade, setQualityGrade] = useState(QUALITY_GRADES[0]);
   const [deliveryPreference, setDeliveryPreference] = useState<'pickup' | 'farmer_delivery'>('pickup');
   const [village] = useState('');
-  const [district, setDistrict] = useState('Meerut');
-  const [state, setState] = useState('Uttar Pradesh');
-  const [postalCode, setPostalCode] = useState('250001');
+  const [district, setDistrict] = useState('');
+  const [state, setState] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [instructions, setInstructions] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -78,68 +78,38 @@ export const PostRequirementModal: React.FC<PostRequirementModalProps> = ({
 
     try {
       setIsSubmitting(true);
-      let createdReq: any = null;
-      if (ApiClient.hasToken()) {
-        const res = await ApiClient.createRequirement({
-          productName: productName.trim(),
-          category,
-          quantity: Number(quantity),
-          unit,
-          targetPrice: targetPrice ? Number(targetPrice) : undefined,
-          isNegotiable,
-          requiredDate: requiredDate || undefined,
-          qualityGrade,
-          deliveryPreference,
-          village: village.trim() || undefined,
-          district: district.trim() || undefined,
-          state: state.trim() || undefined,
-          postalCode: postalCode.trim() || undefined,
-          instructions: instructions.trim() || undefined,
-        });
-        createdReq = res.requirement;
-      } else {
-        // Guest mode fallback persistence
-        createdReq = {
-          id: `req-${Date.now()}`,
-          product_name: productName.trim(),
-          category,
-          quantity: Number(quantity),
-          unit,
-          target_price: targetPrice ? Number(targetPrice) : null,
-          district: district.trim() || 'Dehradun',
-          state: state.trim() || 'Uttarakhand',
-          created_at: new Date().toISOString(),
-        };
-        try {
-          const key = 'halder-guest-requirements';
-          const existing = JSON.parse(localStorage.getItem(key) || '[]');
-          localStorage.setItem(key, JSON.stringify([createdReq, ...existing]));
-        } catch {}
+      if (!ApiClient.hasToken()) {
+        setIsLoginModalOpen(true);
+        showToast('Sign in to post a requirement.', 'info');
+        return;
       }
-
-      showToast(`Requirement "${productName}" posted! Nearby farmers are receiving alerts.`, 'success');
-      if (onCreated && createdReq) onCreated(createdReq);
-      onClose();
-    } catch {
-      const localReq = {
-        id: `req-${Date.now()}`,
-        product_name: productName.trim(),
+      const res = await ApiClient.createRequirement({
+        productName: productName.trim(),
         category,
         quantity: Number(quantity),
         unit,
-        target_price: targetPrice ? Number(targetPrice) : null,
-        district: district.trim() || 'Dehradun',
-        state: state.trim() || 'Uttarakhand',
-        created_at: new Date().toISOString(),
-      };
-      try {
-        const key = 'halder-guest-requirements';
-        const existing = JSON.parse(localStorage.getItem(key) || '[]');
-        localStorage.setItem(key, JSON.stringify([localReq, ...existing]));
-      } catch {}
-      showToast(`Requirement "${productName}" saved! Nearby farmers are receiving alerts.`, 'success');
-      if (onCreated) onCreated(localReq);
+        targetPrice: targetPrice ? Number(targetPrice) : undefined,
+        isNegotiable,
+        requiredDate: requiredDate || undefined,
+        qualityGrade,
+        deliveryPreference,
+        village: village.trim() || undefined,
+        city: district.trim() || undefined,
+        district: district.trim() || undefined,
+        state: state.trim() || undefined,
+        postalCode: postalCode.trim() || undefined,
+        instructions: instructions.trim() || undefined,
+      });
+      const created = res?.requirement ?? res;
+      if (!created?.id) throw new Error('Posting was not confirmed.');
+      showToast('Requirement posted.', 'success');
+      onCreated?.(created);
+      setProductName('');
+      setQuantity('');
+      setTargetPrice('');
       onClose();
+    } catch (error: any) {
+      showToast(error.message || 'Could not post. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
     }

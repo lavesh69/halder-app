@@ -14,6 +14,7 @@ import {
   Review,
   AppNotification,
 } from '../types';
+import { cityCoordinatesMap, calculateHaversineDistanceKm } from '../utils/geo';
 import { initialCategories } from '../data/mockData';
 import confetti from 'canvas-confetti';
 import { ApiClient } from '../api/client';
@@ -32,7 +33,6 @@ import {
   isDummyOrTestAccount,
   mapBackendCategory,
   mapBackendProduct,
-  nextGeneratedId,
   safeStorageSet,
   syncAdminCategoriesToState,
   syncPublicMetadataToState,
@@ -282,7 +282,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [userCoordinates, setUserCoordinates] = useState<{ lat: number; lng: number } | null>(() => {
     try {
       const saved = localStorage.getItem('halder-user-coords');
-      return saved ? JSON.parse(saved) : null;
+      if (activeCity === 'All India' || activeCity === 'All') return null;
+      return saved ? JSON.parse(saved) : cityCoordinatesMap[activeCity] ?? null;
     } catch {
       return null;
     }
@@ -321,10 +322,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isSearchScreenOpen, setIsSearchScreenOpen] = useState<boolean>(false);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState<boolean>(false);
   const [filterState, setFilterState] = useState<FilterState>(initialFilterState);
+  const selectedCategory = filterState.category;
+  const setSelectedCategory = (category: string) => {
+    setFilterState((prev) => ({ ...prev, category: category as FilterState['category'] }));
+  };
 
   // Modals
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -409,90 +413,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeStorageSet('halder-role', role);
   }, [role]);
 
-  // URL Deep-Linking for Direct Ad Sharing (?ad=<productId>)
+  // Only remove ?ad when an open detail view is actually dismissed.
+  const openAdId = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      if (selectedProduct) {
-        const url = new URL(window.location.href);
-        url.searchParams.set('ad', selectedProduct.id);
-        window.history.replaceState(null, '', url.toString());
-      } else {
-        const url = new URL(window.location.href);
-        if (url.searchParams.has('ad')) {
-          url.searchParams.delete('ad');
-          window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
-        }
-      }
-    } catch {}
+    const url = new URL(window.location.href);
+    if (selectedProduct) {
+      url.searchParams.set('ad', selectedProduct.id);
+      openAdId.current = selectedProduct.id;
+    } else if (openAdId.current) {
+      url.searchParams.delete('ad');
+      openAdId.current = null;
+    } else {
+      return;
+    }
+    window.history.replaceState(window.history.state, '', url.toString());
   }, [selectedProduct]);
 
-  const attemptedDeepLinkRef = useRef<string | null>(null);
-
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    const id = new URLSearchParams(window.location.search).get('ad');
+    if (!id || selectedProduct) return;
     let active = true;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const adId = params.get('ad');
-      if (adId && attemptedDeepLinkRef.current !== adId) {
-        attemptedDeepLinkRef.current = adId;
+    ApiClient.getProductById(id).then((response: any) => {
+      const raw = response?.product ?? response?.data ?? response;
+      if (active && raw?.id === id) setSelectedProduct(mapBackendProduct(raw, userCoordinates));
+    }).catch((error) => {
+      if (active) console.warn('Shared listing unavailable', error);
+    });
+    return () => { active = false; };
+  }, [selectedProduct, userCoordinates]);
 
-        // 1. Check if already present in local products state
-        const matched = products.find((p) => p.id === adId);
-        if (matched) {
-          Promise.resolve().then(() => {
-            if (active) setSelectedProduct(matched);
-          });
-          return () => {
-            active = false;
-          };
-        }
-
-        // 2. Fallback: Fetch directly from backend server for WhatsApp shared deep links
-        ApiClient.getProductById(adId)
-          .then((backendProd: any) => {
-            if (!active) return;
-            const raw = backendProd?.product || backendProd?.data || backendProd;
-            if (raw && (raw.id || raw.name)) {
-              const mapped = mapBackendProduct(raw, userCoordinates);
-              setProducts((prev) => (prev.some((p) => p.id === mapped.id) ? prev : [mapped, ...prev]));
-              setSelectedProduct(mapped);
-            }
-          })
-          .catch((err) => {
-            console.warn('[HALDER DeepLink] Failed to load shared ad from server:', err);
-          });
-      }
-    } catch {}
-    return () => {
-      active = false;
-    };
-  }, [products, userCoordinates]);
-
+  const feedRequest = useRef(0);
+  const ownFarmerId = currentUser?.farmerProfileId;
   // Live Server Backend Synchronization
   const refreshProducts = useCallback(async () => {
+    const requestId = ++feedRequest.current;
     setIsLoadingProducts(true);
     try {
       const prodRes = await ApiClient.getProducts({
         limit: 50,
-        latitude: 30.3165,
-        longitude: 78.0322,
+        sortBy: userCoordinates ? 'nearest' : 'recent',
+        latitude: userCoordinates?.lat,
+        longitude: userCoordinates?.lng,
+        city: !userCoordinates && !['All', 'All India'].includes(activeCity) ? activeCity : undefined,
         radiusKm: searchRadiusKm,
       });
-      if (prodRes?.products?.length > 0) {
-        const mappedProducts: Product[] = prodRes.products.map((p: any) => mapBackendProduct(p, userCoordinates));
-        setProducts(mappedProducts);
-      }
+      if (requestId !== feedRequest.current) return;
+      const feed = (prodRes?.products ?? []).map((p: any) => mapBackendProduct(p, userCoordinates));
+      const ids = new Set(feed.map((p: Product) => p.id));
+      setProducts((prev) => [
+        ...feed,
+        ...prev.filter((p) => ownFarmerId && p.farmerId === ownFarmerId && !ids.has(p.id))
+          .map((p) => ({ ...p, outsideFeed: true })),
+      ]);
     } catch (e) {
       console.warn('[HALDER Sync] Using cached local products:', e);
     } finally {
-      setIsLoadingProducts(false);
+      if (requestId === feedRequest.current) setIsLoadingProducts(false);
     }
 
     try {
       const farmRes = await ApiClient.getFarmers();
-      if (farmRes?.length > 0) {
+      if (requestId === feedRequest.current && Array.isArray(farmRes)) {
         setFarmers(farmRes.map((f: any) => ({
           id: f.id,
           user_id: f.user_id || '',
@@ -505,7 +486,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           city: f.city,
           latitude: Number(f.latitude) || 0,
           longitude: Number(f.longitude) || 0,
-          distanceKm: 2.3,
+          distanceKm: userCoordinates && f.latitude != null && f.longitude != null
+            ? calculateHaversineDistanceKm(userCoordinates, { lat: Number(f.latitude), lng: Number(f.longitude) })
+            : Number.NaN,
           rating: Number(f.rating) || 0,
           reviews_count: Number(f.reviews_count) || 0,
           reviewsCount: Number(f.reviews_count) || 0,
@@ -530,7 +513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })));
       }
     } catch {}
-  }, [searchRadiusKm, userCoordinates]);
+  }, [activeCity, ownFarmerId, searchRadiusKm, userCoordinates]);
 
   useEffect(() => {
     let isMounted = true;
@@ -554,7 +537,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const meRes = await ApiClient.getMe();
         if (isMounted && meRes?.user) {
-          setCurrentUser(meRes.user);
+          const profileId = meRes.user.farmerProfileId ?? meRes.farmerProfile?.id;
+          const user = { ...meRes.user, farmerProfileId: profileId };
+          setCurrentUser(user);
           setIsLoggedInState(true);
           if (meRes.user.role) {
             setRoleState(meRes.user.role);
@@ -562,27 +547,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (meRes.user.role === 'admin') {
             void syncAdminCategoriesToState(() => isMounted, setCategories);
           }
-          if (meRes.user.farmerProfileId) {
+          if (profileId) {
             ApiClient.getProducts({
-              farmerId: meRes.user.farmerProfileId,
+              farmerId: profileId,
               includeAllStatuses: 'true',
               limit: 50,
             }).then((ownRes) => {
-              if (isMounted && ownRes?.products?.length > 0) {
-                const ownMapped = ownRes.products.map((p: any) => mapBackendProduct(p));
+              if (isMounted && Array.isArray(ownRes?.products)) {
+                const own = ownRes.products.map((p: any) => mapBackendProduct(p, userCoordinates));
                 setProducts((prev) => {
-                  const otherProds = prev.filter((p) => p.farmerId !== meRes.user.farmerProfileId);
-                  return [...ownMapped, ...otherProds];
+                  const visible = new Set(prev.filter((p) => !p.outsideFeed).map((p) => p.id));
+                  return [
+                    ...own.map((p: Product) => ({ ...p, outsideFeed: !visible.has(p.id) })),
+                    ...prev.filter((p) => p.farmerId !== profileId),
+                  ];
                 });
               }
             }).catch(() => {});
           }
         }
       } catch {
-        ApiClient.clearToken();
+        // The API client clears expired sessions on 401. Keep credentials on transient network errors.
       }
 
-      if (!ApiClient.hasToken()) return;
+      if (!isMounted || !ApiClient.hasToken()) return;
 
       try {
         const favsRes = await ApiClient.getFavorites();
@@ -682,7 +670,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (isMounted) void syncUserData();
     });
     return () => { isMounted = false; };
-  }, [refreshProducts]);
+  }, [refreshProducts, userCoordinates, isLoggedIn]);
 
   const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'success') => {
     const id = Date.now().toString();
@@ -885,23 +873,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`User role changed to ${newRole.toUpperCase()}`, 'success');
   };
 
-  const toggleProductFeatured = (productId: string) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === productId ? { ...p, isFeatured: !p.isFeatured } : p
-      )
-    );
-    showToast('Listing promotional status updated', 'success');
+  const toggleAdFlag = async (productId: string, key: 'isFeatured' | 'isUrgent') => {
+    const item = products.find((p) => p.id === productId);
+    if (!item) return;
+    try {
+      const saved: any = await ApiClient.updateProduct(productId, { [key]: !item[key] });
+      if (!saved?.id) throw new Error('No listing returned');
+      const mapped = mapBackendProduct(saved, userCoordinates);
+      setProducts((prev) => prev.map((p) => p.id === productId ? { ...p, [key]: mapped[key] } : p));
+      showToast('Listing badge updated.', 'success');
+    } catch {
+      showToast('Could not update the badge. Please try again.', 'error');
+    }
   };
-
-  const toggleProductUrgent = (productId: string) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === productId ? { ...p, isUrgent: !p.isUrgent } : p
-      )
-    );
-    showToast('Listing urgent badge toggled', 'success');
-  };
+  const toggleProductFeatured = (id: string) => toggleAdFlag(id, 'isFeatured');
+  const toggleProductUrgent = (id: string) => toggleAdFlag(id, 'isUrgent');
 
   const deleteUser = (userId: string) => {
     setUsers((prev) => prev.filter((u) => u.id !== userId));
@@ -1122,22 +1108,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Favorites
   const toggleFavorite = async (productId: string) => {
     const exists = favorites.includes(productId);
-    setFavorites((prev) => {
-      const updated = exists ? prev.filter((id) => id !== productId) : [...prev, productId];
-      showToast(exists ? 'Removed from saved listings' : '❤️ Saved to favorites!');
-      return updated;
-    });
-
-    if (isLoggedIn && ApiClient.hasToken()) {
-      try {
-        if (exists) {
-          await ApiClient.removeFavorite(productId);
-        } else {
-          await ApiClient.addFavorite(productId);
-        }
-      } catch (err) {
-        console.warn('[Favorites] Backend sync error:', err);
+    try {
+      if (isLoggedIn) {
+        if (!ApiClient.hasToken()) throw new Error('Session expired');
+        if (exists) await ApiClient.removeFavorite(productId);
+        else await ApiClient.addFavorite(productId);
       }
+      setFavorites((prev) => exists ? prev.filter((id) => id !== productId) : [...new Set([...prev, productId])]);
+      showToast(exists ? 'Removed from saved listings' : 'Saved to favorites!');
+    } catch {
+      showToast('Could not update favorites. Please retry.', 'error');
     }
   };
 
@@ -1195,11 +1175,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Fast Posting / Sell (Supports create + edit + draft)
   const publishListing = async (listingData: any) => {
-    const ownerId = currentUser?.farmerProfileId || currentUser?.id || 'farmer-1';
-    const ownerName = currentUser?.name || 'Local Seller';
-    const ownerAvatar = currentUser?.profile_image || 'https://images.unsplash.com/photo-1595273670150-bd0c3c392e46?w=200&auto=format&fit=crop&q=80';
-    const ownerFarm = (currentUser as any)?.farm_name || (currentUser?.name ? `${currentUser.name}'s Produce` : 'Green Valley Farm');
-
+    const coords = listingData.city && listingData.city !== activeCity
+      ? cityCoordinatesMap[listingData.city] : userCoordinates;
     const payload = {
       categoryId: listingData.categoryId || listingData.category || 'Vegetables',
       category: listingData.category || 'Vegetables',
@@ -1233,69 +1210,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       priceSlabs: Array.isArray(listingData.priceSlabs) ? listingData.priceSlabs : [],
       status: listingData.status === 'draft' ? 'draft' : 'active',
       showPhoneNumber: listingData.showPhoneNumber !== false,
-      latitude: listingData.latitude || userCoordinates?.lat || undefined,
-      longitude: listingData.longitude || userCoordinates?.lng || undefined,
+      latitude: listingData.latitude ?? coords?.lat,
+      longitude: listingData.longitude ?? coords?.lng,
     };
 
-    if (listingData.editingId) {
-      updateProduct(listingData.editingId, {
-        ...listingData,
-        isAvailable: listingData.status !== 'draft',
-      });
-      setEditingListing(null);
-      setIsFastSellOpen(false);
+    if (!ApiClient.hasToken()) {
+      showToast('Please sign in to publish a crop advertisement.', 'info');
+      setIsLoginModalOpen(true);
       return;
     }
-
-    const tempId = nextGeneratedId('prod');
-    const newListing: Product = {
-      ...listingData,
-      id: tempId,
-      farmerId: ownerId,
-      farmerName: ownerName,
-      farmerPhone: listingData.showPhoneNumber === false ? undefined : currentUser?.phone,
-      farmName: ownerFarm,
-      farmerAvatar: ownerAvatar,
-      location: payload.location,
-      city: payload.city,
-      isAvailable: payload.status === 'active',
-      status: payload.status,
-      distanceKm: 0.8,
-      rating: 5.0,
-      viewsCount: 1,
-      likesCount: 0,
-      createdAtTime: 'Just now',
-      createdAt: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-    };
-
-    setProducts((prev) => [newListing, ...prev]);
-    setIsFastSellOpen(false);
-    setEditingListing(null);
-
     try {
-      const token = localStorage.getItem('halder-auth-token');
-      if (!token) {
-        setProducts((prev) => prev.filter((p) => p.id !== tempId));
-        showToast('Please sign in to publish a crop advertisement.', 'info');
-        setIsLoginModalOpen(true);
-        return;
+      const saved: any = listingData.editingId
+        ? await ApiClient.updateProduct(listingData.editingId, payload)
+        : await ApiClient.createProduct(payload);
+      if (!saved?.id) throw new Error('Listing was not confirmed by the server.');
+      const mapped = mapBackendProduct(saved, userCoordinates);
+      if (mapped.farmerId && !currentUser?.farmerProfileId) {
+        setCurrentUser((prev) => prev && { ...prev, farmerProfileId: mapped.farmerId });
       }
-
-      const created = await ApiClient.createProduct(payload);
-      if (created?.id) {
-        const mapped = mapBackendProduct(created, userCoordinates);
-        setProducts((prev) => prev.map((p) => (p.id === tempId ? mapped : p)));
-      }
-      showToast(
-        payload.status === 'draft'
-          ? `📝 Listing "${newListing.name}" saved as Draft in database.`
-          : `🎉 Listing "${newListing.name}" saved to database and live on HALDER!`,
-        'success'
-      );
-    } catch (e: any) {
-      console.error('[HALDER Sync] Product publish failed:', e);
-      showToast(`Database error: ${e.message || 'Failed to save listing'}`, 'error');
+      setProducts((prev) => [mapped, ...prev.filter((p) => p.id !== mapped.id)]);
+      setSelectedProduct((prev) => prev?.id === mapped.id ? mapped : prev);
+      setEditingListing(null);
+      setIsFastSellOpen(false);
+      showToast(payload.status === 'draft' ? 'Draft saved.' : 'Listing published.', 'success');
+    } catch (error: any) {
+      showToast(error.message || 'Failed to save listing. Please try again.', 'error');
+      return;
     }
 
     if (payload.status === 'active') {
@@ -1752,36 +1692,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     productId: string,
     action: 'pause' | 'resume' | 'mark_sold' | 'renew'
   ) => {
-    const statusMap: Record<typeof action, string> = {
-      pause: 'paused',
-      resume: 'active',
-      mark_sold: 'sold',
-      renew: 'active',
-    };
-    const nextStatus = statusMap[action];
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === productId
-          ? {
-              ...p,
-              status: nextStatus as any,
-              isAvailable: nextStatus === 'active',
-              availableQuantity: action === 'mark_sold' ? 0 : p.availableQuantity,
-              harvestDate: action === 'renew' ? 'Freshly reconfirmed today' : p.harvestDate,
-              createdAt: action === 'renew' ? new Date().toISOString() : p.createdAt,
-              created_at: action === 'renew' ? new Date().toISOString() : (p as any).created_at,
-            }
-          : p
-      )
-    );
     try {
-      if (ApiClient.hasToken()) {
-        const updated = await ApiClient.updateProductStatus(productId, action);
-        if (updated?.id) {
-          const mapped = mapBackendProduct(updated, userCoordinates);
-          setProducts((prev) => prev.map((p) => (p.id === productId ? mapped : p)));
-        }
-      }
+      const updated = await ApiClient.updateProductStatus(productId, action);
+      if (!updated?.id) throw new Error('Listing status was not confirmed.');
+      const mapped = mapBackendProduct(updated, userCoordinates);
+      setProducts((prev) => prev.map((p) => p.id === productId ? mapped : p));
+      setSelectedProduct((prev) => prev?.id === productId ? mapped : prev);
       const actionLabels: Record<typeof action, string> = {
         pause: 'Listing paused',
         resume: 'Listing is now live again!',
@@ -1790,7 +1706,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       showToast(actionLabels[action], 'success');
     } catch (e: any) {
-      showToast(e.message || 'Status updated locally', 'info');
+      showToast(e.message || 'Status update failed.', 'error');
     }
   };
 
@@ -1798,42 +1714,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const prod = products.find((p) => p.id === productId);
     const action = prod?.isAvailable ? 'mark_sold' : 'resume';
     updateProductStatusAction(productId, action);
-    if (action === 'mark_sold' && prod) {
-      setTimeout(() => {
-        setReviewTarget({
-          farmerId: prod.farmerId,
-          farmerName: prod.farmerName || 'Farmer',
-        });
-      }, 500);
+  };
+
+  const deleteProduct = async (productId: string) => {
+    try {
+      await ApiClient.deleteProduct(productId);
+    } catch {
+      showToast('Could not remove listing. Please retry.', 'error');
+      return;
     }
-  };
-
-  const boostProduct = (productId: string, plan: 'featured' | 'urgent' | 'combo') => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id !== productId) return p;
-        return {
-          ...p,
-          isFeatured: plan === 'featured' || plan === 'combo' ? true : p.isFeatured,
-          isUrgent: plan === 'urgent' || plan === 'combo' ? true : p.isUrgent,
-          viewsCount: (p.viewsCount || 0) + 145,
-        };
-      })
-    );
-    const prod = products.find((p) => p.id === productId);
-    showToast(`⚡ Ad Boosted! "${prod?.name || 'Listing'}" is now promoted at the top.`, 'success');
-  };
-
-  const deleteProduct = (productId: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== productId));
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
     setFavorites((prev) => prev.filter((id) => id !== productId));
     if (selectedProduct?.id === productId) {
       setSelectedProduct(null);
     }
-    ApiClient.deleteProduct(productId).catch((err) =>
-      console.warn('[HALDER Sync] deleteProduct server sync error:', err.message)
-    );
     showToast('Advertisement removed from marketplace', 'info');
   };
 
@@ -2057,7 +1952,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProductPrice,
         bulkUpdateProducts,
         bulkDeleteProducts,
-        boostProduct,
         deleteProduct,
         resetDemoData,
         clearAllDummyAccounts,

@@ -42,22 +42,23 @@ export const CustomerMyAdsView: React.FC = () => {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<'active' | 'sold'>('active');
+  const [activeTab, setActiveTab] = useState<'active' | 'sold' | 'inactive'>('active');
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [nowMs] = useState(() => Date.now());
 
-  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || '';
+  const currentUserId = currentUser?.farmerProfileId;
 
   // Filter ads owned by user
   const allUserAds = products.filter(
-    (p) => p.farmerId === currentUserId || (currentUser?.name && p.farmerName === currentUser.name)
+    (p) => currentUserId && p.farmerId === currentUserId
   );
 
   const activeAds = allUserAds.filter((p) => p.isAvailable !== false);
-  const soldAds = allUserAds.filter((p) => p.isAvailable === false);
+  const soldAds = allUserAds.filter((p) => p.status === 'sold');
+  const inactiveAds = allUserAds.filter((p) => p.isAvailable === false && p.status !== 'sold');
 
-  const displayedAds = (activeTab === 'active' ? activeAds : soldAds).filter((p) =>
+  const displayedAds = ({ active: activeAds, sold: soldAds, inactive: inactiveAds }[activeTab]).filter((p) =>
     p.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -169,6 +170,12 @@ export const CustomerMyAdsView: React.FC = () => {
             {soldAds.length}
           </span>
         </button>
+        <button
+          onClick={() => setActiveTab('inactive')}
+          className={`flex-1 py-2.5 text-xs font-bold border-b-2 ${activeTab === 'inactive' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-zinc-500'}`}
+        >
+          Inactive ({inactiveAds.length})
+        </button>
       </div>
 
       {/* Search in ads */}
@@ -194,12 +201,12 @@ export const CustomerMyAdsView: React.FC = () => {
             </div>
             <div>
               <h4 className="font-bold text-sm text-zinc-900 dark:text-white">
-                {activeTab === 'active' ? 'No active advertisements' : 'No sold advertisements yet'}
+                {activeTab === 'inactive' ? 'No inactive listings' : activeTab === 'active' ? 'No active advertisements' : 'No sold advertisements yet'}
               </h4>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-xs mx-auto">
                 {activeTab === 'active'
                   ? 'Sell farm crops, dairy, homemade spices, or seeds directly to nearby buyers!'
-                  : 'Items you mark as sold will appear here for your records.'}
+                  : activeTab === 'inactive' ? 'Drafts, paused and expired ads appear here.' : 'Items you mark as sold will appear here for your records.'}
               </p>
             </div>
             {activeTab === 'active' && (
@@ -216,7 +223,7 @@ export const CustomerMyAdsView: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {displayedAds.map((ad) => {
             const isConfirming = confirmDeleteId === ad.id;
-            const isSold = ad.isAvailable === false;
+            const isSold = ad.status === 'sold';
             const isExpired = !isSold && isAdExpired(ad);
 
             return (
@@ -254,7 +261,7 @@ export const CustomerMyAdsView: React.FC = () => {
                         }`}
                       >
                         {!isSold && !isExpired && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
-                        {isSold ? 'Sold' : isExpired ? 'Expired (30d+)' : 'Active'}
+                        {isSold ? 'Sold' : !ad.isAvailable ? ad.status : isExpired ? 'Expired (30d+)' : 'Active'}
                       </span>
                     </div>
 
@@ -275,7 +282,7 @@ export const CustomerMyAdsView: React.FC = () => {
                       </span>
                       <span className="flex items-center gap-1">
                         <Eye className="w-3 h-3" />
-                        {ad.viewsCount || 1} views
+                        {ad.viewsCount ?? 0} views
                       </span>
                       <span>• {ad.availableQuantity} {ad.unit}</span>
                     </div>
@@ -362,10 +369,13 @@ export const CustomerMyAdsView: React.FC = () => {
 
                       {/* Mark Sold / Active toggle */}
                       <button
-                        onClick={() => toggleProductSold(ad.id)}
+                        onClick={() => {
+                          if (ad.isAvailable) toggleProductSold(ad.id);
+                          else { setEditingListing(ad); setIsFastSellOpen(true); }
+                        }}
                         className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-semibold transition"
                       >
-                        {isSold ? 'Relist as Active' : 'Mark as Sold'}
+                        {ad.isAvailable ? 'Mark as Sold' : 'Edit & Publish'}
                       </button>
 
                       {/* Remove Ad Button */}

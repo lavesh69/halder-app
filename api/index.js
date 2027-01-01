@@ -86808,6 +86808,10 @@ var AuthService = class {
     if (user.role === "farmer") {
       farmerProfile = Database.get("SELECT * FROM farmer_profiles WHERE user_id = ?", [user.id]);
     }
+    user.farmerProfileId = farmerProfile?.id ?? Database.get(
+      "SELECT id FROM farmer_profiles WHERE user_id = ?",
+      [user.id]
+    )?.id;
     return { user, farmerProfile };
   }
   static async changePassword(userId, currentPass, newPass) {
@@ -87527,11 +87531,10 @@ function optionalAuth(req, res, next) {
       [payload.userId]
     );
     if (user && user.status === "active") {
-      let farmerProfileId;
-      if (user.role === "farmer") {
-        const fp = Database.get("SELECT id FROM farmer_profiles WHERE user_id = ?", [user.id]);
-        farmerProfileId = fp?.id;
-      }
+      const farmerProfileId = Database.get(
+        "SELECT id FROM farmer_profiles WHERE user_id = ?",
+        [user.id]
+      )?.id;
       req.user = {
         id: user.id,
         name: user.name,
@@ -88805,7 +88808,8 @@ var ProductService = class _ProductService {
              c.name as category_name,
              c.emoji as category_emoji,
              f.farm_name,
-             f.rating as farmer_rating,
+             (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as farmer_rating,
+             (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as farmer_reviews_count,
              f.verification_status,
              u.name as farmer_name,
              CASE WHEN ? = 0 OR p.show_phone_number = 0 THEN '' ELSE u.phone END as farmer_phone,
@@ -88876,8 +88880,8 @@ var ProductService = class _ProductService {
         const dist = calculateHaversineDistanceKm(
           params.latitude,
           params.longitude,
-          p3.latitude || 30.3165,
-          p3.longitude || 78.0322
+          p3.latitude,
+          p3.longitude
         );
         const transit = getTransitEstimate(dist);
         return {
@@ -88910,17 +88914,7 @@ var ProductService = class _ProductService {
     }
     sql += " LIMIT ? OFFSET ?";
     sqlParams.push(limit, offset);
-    const products = Database.query(sql, sqlParams).map((p3) => {
-      const defaultDist = 4.5;
-      const transit = getTransitEstimate(defaultDist);
-      return {
-        ...p3,
-        distance_km: defaultDist,
-        transit_estimate: transit,
-        delivery_mode: transit.mode,
-        delivery_mode_name: transit.modeName
-      };
-    });
+    const products = Database.query(sql, sqlParams);
     const standardResult = {
       products,
       page,
@@ -88930,14 +88924,15 @@ var ProductService = class _ProductService {
     this.listCache.set(cacheKey, { expiresAt: now + 5e3, data: standardResult });
     return standardResult;
   }
-  static getById(id, isAuthenticated = false) {
+  static getById(id, isAuthenticated = false, countView = false) {
     const exposePhone = isAuthenticated ? 1 : 0;
     const product = Database.get(
       `SELECT p.*,
               c.name as category_name,
               c.emoji as category_emoji,
               f.farm_name,
-              f.rating as farmer_rating,
+              (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as farmer_rating,
+             (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as farmer_reviews_count,
               f.verification_status,
               f.location as farm_location,
               f.total_orders as farmer_total_orders,
@@ -88955,7 +88950,7 @@ var ProductService = class _ProductService {
     if (!product) {
       throw AppError.notFound("Product listing not found");
     }
-    setImmediate(() => {
+    if (countView) setImmediate(() => {
       try {
         Database.run("UPDATE products SET views_count = views_count + 1 WHERE id = ?", [id]);
       } catch {
@@ -89061,8 +89056,8 @@ var ProductService = class _ProductService {
           data.freshnessTag || "Crisp Morning Harvest",
           sanitizeText(data.location),
           data.city || data.district || "Dehradun",
-          data.latitude || 30.3165,
-          data.longitude || 78.0322,
+          data.latitude ?? null,
+          data.longitude ?? null,
           primaryImage,
           listingStatus,
           data.showPhoneNumber === false ? 0 : 1,
@@ -89125,8 +89120,8 @@ var ProductService = class _ProductService {
     if (updates.image) {
       updates.image = await StorageService.processImagePayload(updates.image, "produce", baseUrl);
     }
-    if (updates.price !== void 0 && updates.price <= 0) {
-      throw AppError.badRequest("Price must be greater than zero.");
+    if (updates.price !== void 0 && (!Number.isFinite(updates.price) || updates.price < 0 || updates.price > 1e6)) {
+      throw AppError.badRequest("Invalid product price.");
     }
     const availableQty = updates.availableQuantity !== void 0 ? updates.availableQuantity : updates.available_quantity;
     if (availableQty !== void 0 && availableQty < 0) {
@@ -89134,6 +89129,16 @@ var ProductService = class _ProductService {
     }
     const fields = [];
     const values = [];
+    for (const [key, column] of Object.entries({
+      isFeatured: "is_featured",
+      isUrgent: "is_urgent",
+      showPhoneNumber: "show_phone_number"
+    })) {
+      if (typeof updates[key] === "boolean") {
+        fields.push(column + " = ?");
+        values.push(updates[key] ? 1 : 0);
+      }
+    }
     if (updates.name !== void 0) {
       fields.push("name = ?");
       values.push(sanitizeText(updates.name));
@@ -89151,8 +89156,38 @@ var ProductService = class _ProductService {
       values.push(updates.unit);
     }
     if (availableQty !== void 0) {
-      fields.push("available_quantity = ?");
-      values.push(availableQty);
+      fields.push("available_quantity = ?", "stock_status = ?");
+      values.push(availableQty, availableQty === 0 ? "out_of_stock" : "available");
+    }
+    if (updates.totalQuantity !== void 0 && Number.isFinite(updates.totalQuantity)) {
+      fields.push("total_quantity = ?");
+      values.push(updates.totalQuantity);
+    }
+    if (updates.minOrderQuantity > 0) {
+      fields.push("min_order_quantity = ?");
+      values.push(updates.minOrderQuantity);
+    }
+    if (updates.category) {
+      const category = Database.get(
+        "SELECT id FROM categories WHERE id = ? OR LOWER(name) = LOWER(?)",
+        [updates.category, updates.category]
+      );
+      if (category) {
+        fields.push("category_id = ?");
+        values.push(category.id);
+      }
+    }
+    for (const key of ["location", "city", "district", "state", "village"]) {
+      if (typeof updates[key] === "string") {
+        fields.push(key + " = ?");
+        values.push(sanitizeText(updates[key]));
+      }
+    }
+    if (Number.isFinite(updates.latitude) && Number.isFinite(updates.longitude)) {
+      fields.push("latitude = ?", "longitude = ?");
+      values.push(updates.latitude, updates.longitude);
+    } else if (updates.city && updates.city !== existing.city) {
+      fields.push("latitude = NULL", "longitude = NULL");
     }
     if (updates.isOrganic !== void 0) {
       fields.push("is_organic = ?");
@@ -89334,6 +89369,7 @@ var ProductService = class _ProductService {
         ]
       );
     });
+    this.invalidateListCache();
     return _ProductService.getById(productId);
   }
   static getStockHistory(productId, farmerId) {
@@ -89365,6 +89401,7 @@ var ProductService = class _ProductService {
         [now, now, productId]
       );
     }
+    this.invalidateListCache();
     return _ProductService.getById(productId);
   }
   static delete(id) {
@@ -89373,6 +89410,7 @@ var ProductService = class _ProductService {
       throw AppError.notFound("Product listing not found");
     }
     Database.run("UPDATE products SET status = 'unavailable', moderation_status = 'flagged' WHERE id = ?", [id]);
+    this.invalidateListCache();
     return { success: true, message: "Product listing removed from marketplace" };
   }
 };
@@ -89438,7 +89476,7 @@ var ProductController = class {
   }
   static async getById(req, res, next) {
     try {
-      const product = ProductService.getById(getParam(req, "id"), Boolean(req.user));
+      const product = ProductService.getById(getParam(req, "id"), Boolean(req.user), true);
       res.json({
         success: true,
         data: product
@@ -89498,7 +89536,12 @@ var ProductController = class {
   static async update(req, res, next) {
     try {
       const baseUrl = `${req.protocol}://${req.get("host")}`;
-      const product = await ProductService.update(getParam(req, "id"), req.body, baseUrl);
+      const changes = { ...req.body };
+      if (req.user?.role !== "admin") {
+        delete changes.isFeatured;
+        delete changes.isUrgent;
+      }
+      const product = await ProductService.update(getParam(req, "id"), changes, baseUrl);
       res.json({
         success: true,
         data: product
@@ -89741,6 +89784,9 @@ var OrderService = class _OrderService {
         }
         if (product.status !== "active" || product.moderation_status !== "approved") {
           throw AppError.badRequest(`Product "${product.name}" is currently unavailable in the mandi.`);
+        }
+        if (product.price <= 0) {
+          throw AppError.badRequest("Contact the seller to agree on a price before ordering.");
         }
         if (product.available_quantity < itemInput.quantity) {
           throw AppError.badRequest(
@@ -90305,7 +90351,10 @@ var FarmerService = class _FarmerService {
            FROM farmer_profiles f
            JOIN users u ON f.user_id = u.id
            WHERE f.id = ?` : `SELECT f.id, f.user_id, f.farm_name, f.description, f.location, f.city, f.latitude, f.longitude,
-                  f.verification_status, f.rating, f.total_orders, f.total_listings_count, f.response_rate,
+                  f.verification_status, f.latitude, f.longitude,
+              (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as reviews_count,
+              (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as rating,
+              f.total_orders, f.total_listings_count, f.response_rate,
                   f.joined_year, f.avatar, f.cover_image, f.created_at, f.updated_at, u.name
            FROM farmer_profiles f
            JOIN users u ON f.user_id = u.id
@@ -90349,7 +90398,10 @@ var FarmerService = class _FarmerService {
     }
     const result = Database.query(
       `SELECT f.id, f.user_id, f.farm_name, f.description, f.location, f.city,
-              f.rating, f.total_orders, f.total_listings_count, f.response_rate,
+              f.latitude, f.longitude,
+              (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as reviews_count,
+              (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as rating,
+              f.total_orders, f.total_listings_count, f.response_rate,
               f.joined_year, f.avatar, f.cover_image, f.verification_status,
               u.name, u.phone
        FROM farmer_profiles f
@@ -91152,24 +91204,38 @@ var FarmerController = class {
   static async getBusinessInsights(req, res, next) {
     try {
       const farmerId = getParam(req, "id");
-      const repeatCust = Database.get(`
-        SELECT COUNT(DISTINCT customer_id) as count
-        FROM orders
-        WHERE farmer_id = ?
-        GROUP BY customer_id
-        HAVING COUNT(*) > 1
+      if (req.user?.role !== "admin" && req.user?.farmerProfileId !== farmerId) {
+        return res.status(403).json({ success: false, error: { message: "Only the farmer can view these insights." } });
+      }
+      const summary = Database.get(`
+        SELECT COUNT(*) AS total_orders_count,
+               COUNT(CASE WHEN order_status = 'delivered' THEN 1 END) AS delivered_orders_count,
+               COALESCE(SUM(CASE WHEN order_status = 'delivered' THEN subtotal ELSE 0 END), 0) AS total_sales_amount
+        FROM orders WHERE farmer_id = ?
+      `, [farmerId]);
+      const month = Database.get(`
+        SELECT COALESCE(SUM(subtotal), 0) AS sales,
+               CAST(strftime('%d', 'now') AS INTEGER) AS elapsed,
+               CAST(strftime('%d', 'now', 'start of month', '+1 month', '-1 day') AS INTEGER) AS days
+        FROM orders WHERE farmer_id = ? AND order_status = 'delivered'
+          AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')
+      `, [farmerId]);
+      const buyers = Database.get(`
+        SELECT COUNT(*) AS total_unique_customers,
+               COUNT(CASE WHEN deliveries > 1 THEN 1 END) AS repeat_buyers_count
+        FROM (SELECT customer_id, COUNT(*) AS deliveries FROM orders
+              WHERE farmer_id = ? AND order_status = 'delivered' GROUP BY customer_id)
       `, [farmerId]);
       const topProducts = Database.query(`
-        SELECT oi.product_name_snapshot as name, 
-               SUM(oi.quantity) as total_qty, 
-               SUM(oi.subtotal) as total_revenue,
-               p.image
+        SELECT oi.product_name_snapshot AS product_name, oi.product_name_snapshot AS name,
+               SUM(oi.quantity) AS total_qty_sold, SUM(oi.quantity) AS total_qty,
+               SUM(oi.subtotal) AS total_revenue, COUNT(DISTINCT oi.order_id) AS order_count, p.image
         FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id
         JOIN products p ON oi.product_id = p.id
-        WHERE oi.farmer_id = ?
-        GROUP BY oi.product_id
-        ORDER BY total_revenue DESC
-        LIMIT 5
+        WHERE o.farmer_id = ? AND o.order_status = 'delivered'
+        GROUP BY oi.product_id, oi.product_name_snapshot
+        ORDER BY total_revenue DESC LIMIT 5
       `, [farmerId]);
       const reviews = Database.query(`
         SELECT r.*, u.name as customer_name, u.profile_image as customer_avatar
@@ -91182,14 +91248,13 @@ var FarmerController = class {
       res.json({
         success: true,
         data: {
-          repeatCustomersCount: repeatCust?.count || 0,
+          monthlyProjection: { estimatedMonthEndSales: Math.round(month.sales * month.days / month.elapsed) },
+          summary: { ...summary, ...buyers },
+          repeatCustomerRate: buyers.total_unique_customers ? (100 * buyers.repeat_buyers_count / buyers.total_unique_customers).toFixed(1) + "%" : "0%",
+          repeatCustomersCount: buyers.repeat_buyers_count,
+          bestSellers: topProducts,
           bestSellingProducts: topProducts,
-          recentReviews: reviews,
-          monthlyProjection: {
-            estimatedMonthEndSales: 15400,
-            growthPercentageVsLastMonth: 18.5,
-            healthScore: 94
-          }
+          recentReviews: reviews
         }
       });
     } catch (err) {
@@ -95342,7 +95407,8 @@ var WeatherService = class {
       clearTimeout(timeoutId);
       if (res.ok) {
         const json = await res.json();
-        const temp = Math.round(json.current?.temperature_2m ?? 24);
+        if (!Number.isFinite(json.current?.temperature_2m)) throw new Error("Weather provider returned no temperature");
+        const temp = Math.round(json.current.temperature_2m);
         const hum = Math.round(json.current?.relative_humidity_2m ?? 60);
         const wind = Math.round(json.current?.wind_speed_10m ?? 8);
         const rainProb = json.daily?.precipitation_probability_max?.[0] ?? 10;
@@ -95374,7 +95440,7 @@ var WeatherService = class {
           disclaimer: AGRONOMIC_DISCLAIMER,
           cachedAt: (/* @__PURE__ */ new Date()).toISOString()
         };
-        this.cache.set(normalizedCity, {
+        this.cache.set(cacheKey, {
           data: weatherData,
           expiresAt: now + this.CACHE_TTL_MS
         });
@@ -95435,7 +95501,8 @@ var FavoriteService = class {
   static list(userId) {
     return Database.query(
       `SELECT p.*, f.id as favorite_id, f.created_at as favorited_at,
-              u.name as farmer_name, fp.farm_name, c.name as category_name
+              u.name as farmer_name, fp.farm_name, c.name as category_name, fp.verification_status,
+              CASE WHEN p.show_phone_number = 1 THEN u.phone ELSE '' END AS farmer_phone
        FROM favorites f
        JOIN products p ON f.product_id = p.id
        JOIN farmer_profiles fp ON p.farmer_id = fp.id
@@ -95536,6 +95603,15 @@ var ReportService = class {
         throw AppError.notFound("Associated order not found");
       }
     }
+    let reportedUserId = data.reportedUserId;
+    if (data.productId) {
+      const seller = Database.get(
+        "SELECT f.user_id FROM products p JOIN farmer_profiles f ON f.id = p.farmer_id WHERE p.id = ?",
+        [data.productId]
+      );
+      if (!seller) throw AppError.notFound("Listing not found");
+      reportedUserId = seller.user_id;
+    }
     const id = `ticket-${Date.now()}-${Math.floor(Math.random() * 1e5)}`;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const cleanReason = sanitizeText(data.reason);
@@ -95569,7 +95645,7 @@ var ReportService = class {
         reporterId,
         data.orderId || null,
         data.productId || null,
-        data.reportedUserId || null,
+        reportedUserId || null,
         cleanCategory,
         cleanPriority,
         cleanReason,
@@ -95588,7 +95664,7 @@ var ReportService = class {
       reporter_id: reporterId,
       order_id: data.orderId,
       product_id: data.productId,
-      reported_user_id: data.reportedUserId,
+      reported_user_id: reportedUserId,
       category: cleanCategory,
       priority: cleanPriority,
       reason: cleanReason,
@@ -99863,8 +99939,8 @@ CREATE TABLE IF NOT EXISTS products (
   name TEXT NOT NULL,
   slug TEXT NOT NULL,
   description TEXT DEFAULT '',
-  price REAL NOT NULL CHECK(price > 0),
-  unit TEXT NOT NULL CHECK(unit IN ('kg', 'gram', 'litre', 'bunch', 'piece', 'packet', 'dozen', 'box', 'quintal', 'ton')),
+  price REAL NOT NULL CHECK(price >= 0),
+  unit TEXT NOT NULL CHECK(unit IN ('kg', 'gram', 'litre', 'bunch', 'piece', 'packet', 'dozen', 'box', 'quintal', 'ton', 'bag')),
   available_quantity REAL NOT NULL CHECK(available_quantity >= 0),
   is_organic INTEGER NOT NULL DEFAULT 0,
   available_today INTEGER NOT NULL DEFAULT 1,
@@ -100705,7 +100781,7 @@ function runMigrations() {
             name TEXT NOT NULL,
             slug TEXT NOT NULL,
             description TEXT DEFAULT '',
-            price REAL NOT NULL CHECK(price > 0),
+            price REAL NOT NULL CHECK(price >= 0),
             unit TEXT NOT NULL,
             available_quantity REAL NOT NULL CHECK(available_quantity >= 0),
             total_quantity REAL DEFAULT 0,
@@ -100978,14 +101054,14 @@ function runMigrations() {
   } catch {
   }
   try {
-    const ensureColumns = (table, defs) => {
+    const ensureColumns = (table2, defs) => {
       const existingCols = new Set(
-        db.prepare(`PRAGMA table_info("${table}")`).all().map((c5) => c5.name)
+        db.prepare(`PRAGMA table_info("${table2}")`).all().map((c5) => c5.name)
       );
       if (existingCols.size === 0) return;
       for (const col of defs) {
         if (!existingCols.has(col.name)) {
-          db.exec(`ALTER TABLE "${table}" ADD COLUMN ${col.sql};`);
+          db.exec(`ALTER TABLE "${table2}" ADD COLUMN ${col.sql};`);
         }
       }
     };
@@ -101082,6 +101158,36 @@ function runMigrations() {
     `);
   } catch (chatMigErr) {
     console.warn("[Migration] Notice on chat schema enhancement:", chatMigErr.message);
+  }
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='products'").get();
+  const oldCheck = /CHECK\s*\(\s*price\s*>\s*0\s*\)/i;
+  const oldUnits = /'box', 'quintal', 'ton'\)/;
+  if (oldCheck.test(table.sql) || oldUnits.test(table.sql)) {
+    const objects = db.prepare("SELECT sql FROM sqlite_master WHERE tbl_name='products' AND type IN ('index','trigger') AND sql IS NOT NULL").all();
+    const create = table.sql.replace(/^CREATE TABLE\s+["\x60[]?products["\x60\]]?/i, "CREATE TABLE products_repriced").replace(oldCheck, "CHECK(price >= 0)").replace(oldUnits, "'box', 'quintal', 'ton', 'bag')");
+    const foreignKeys = db.prepare("PRAGMA foreign_keys").get()?.foreign_keys;
+    db.exec("PRAGMA foreign_keys=OFF");
+    try {
+      db.exec("BEGIN IMMEDIATE");
+      db.exec(create);
+      db.exec("INSERT INTO products_repriced SELECT * FROM products");
+      db.exec("DROP TABLE products");
+      db.exec("ALTER TABLE products_repriced RENAME TO products");
+      for (const obj of objects) db.exec(obj.sql);
+      if (db.prepare("PRAGMA foreign_key_check(products)").get()) throw new Error("Invalid product references");
+      db.exec("COMMIT");
+    } catch (error2) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error2;
+    } finally {
+      if (foreignKeys) db.exec("PRAGMA foreign_keys=ON");
+    }
+  }
+  const productColumns = db.prepare("PRAGMA table_info(products)").all();
+  for (const flag of ["is_featured", "is_urgent"]) {
+    if (!productColumns.some((column) => column.name === flag)) {
+      db.exec("ALTER TABLE products ADD COLUMN " + flag + " INTEGER NOT NULL DEFAULT 0");
+    }
   }
   console.log("[Migration] Database schema migrated successfully.");
 }

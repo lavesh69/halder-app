@@ -61,7 +61,7 @@ export class ProductController {
 
   static async getById(req: Request, res: Response, next: NextFunction) {
     try {
-      const product = ProductService.getById(getParam(req, 'id'), Boolean(req.user));
+      const product = ProductService.getById(getParam(req, 'id'), Boolean(req.user), true);
       res.json({
         success: true,
         data: product,
@@ -126,7 +126,12 @@ export class ProductController {
   static async update(req: Request, res: Response, next: NextFunction) {
     try {
       const baseUrl = `${req.protocol}://${req.get('host')}`;
-      const product = await ProductService.update(getParam(req, 'id'), req.body, baseUrl);
+      const changes = { ...req.body };
+      if (req.user?.role !== 'admin') {
+        delete changes.isFeatured;
+        delete changes.isUrgent;
+      }
+      const product = await ProductService.update(getParam(req, 'id'), changes, baseUrl);
       res.json({
         success: true,
         data: product,

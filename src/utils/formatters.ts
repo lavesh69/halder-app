@@ -3,6 +3,7 @@ export const formatCurrency = (amount: number): string => {
 };
 
 export const formatDistance = (km: number): string => {
+  if (!Number.isFinite(km)) return 'Distance unavailable';
   return `${km.toFixed(1)} km away`;
 };
 

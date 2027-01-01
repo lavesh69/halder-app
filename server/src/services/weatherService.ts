@@ -94,7 +94,8 @@ class WeatherService {
 
       if (res.ok) {
         const json = await res.json() as any;
-        const temp = Math.round(json.current?.temperature_2m ?? 24);
+        if (!Number.isFinite(json.current?.temperature_2m)) throw new Error('Weather provider returned no temperature');
+        const temp = Math.round(json.current.temperature_2m);
         const hum = Math.round(json.current?.relative_humidity_2m ?? 60);
         const wind = Math.round(json.current?.wind_speed_10m ?? 8);
         const rainProb = json.daily?.precipitation_probability_max?.[0] ?? 10;
@@ -131,7 +132,7 @@ class WeatherService {
           cachedAt: new Date().toISOString(),
         };
 
-        this.cache.set(normalizedCity, {
+        this.cache.set(cacheKey, {
           data: weatherData,
           expiresAt: now + this.CACHE_TTL_MS,
         });

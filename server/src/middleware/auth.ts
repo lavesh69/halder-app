@@ -100,11 +100,9 @@ export function optionalAuth(req: Request, res: Response, next: NextFunction) {
       [payload.userId]
     );
     if (user && user.status === 'active') {
-      let farmerProfileId: string | undefined;
-      if (user.role === 'farmer') {
-        const fp = Database.get<any>('SELECT id FROM farmer_profiles WHERE user_id = ?', [user.id]);
-        farmerProfileId = fp?.id;
-      }
+      const farmerProfileId = Database.get<{ id: string }>(
+        'SELECT id FROM farmer_profiles WHERE user_id = ?', [user.id]
+      )?.id;
       req.user = {
         id: user.id,
         name: user.name,

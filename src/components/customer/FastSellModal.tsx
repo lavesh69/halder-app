@@ -82,6 +82,7 @@ export const FastSellModal: React.FC = () => {
   
   // Step 1: Product Information
   const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
   const [category, setCategory] = useState<ProductCategory>('Vegetables');
   const [subcategory, setSubcategory] = useState('');
   const [description, setDescription] = useState('');
@@ -290,7 +291,7 @@ export const FastSellModal: React.FC = () => {
     showToast(`Loaded details for ${preset.name}`);
   };
 
-  const handlePublish = (status: 'active' | 'draft' = 'active') => {
+  const handlePublish = async (status: 'active' | 'draft' = 'active') => {
     if (!name.trim() || name.trim().length < 2) {
       showToast('Please enter a valid crop name (at least 2 characters)', 'error');
       setStep(1);
@@ -312,6 +313,8 @@ export const FastSellModal: React.FC = () => {
     const listingPayload = {
       ...(editingListing ? { editingId: editingListing.id } : {}),
       name: name.trim(),
+      latitude: editingListing?.city === city ? editingListing.latitude : undefined,
+      longitude: editingListing?.city === city ? editingListing.longitude : undefined,
       category,
       subcategory,
       description,
@@ -339,13 +342,17 @@ export const FastSellModal: React.FC = () => {
       showPhoneNumber,
       image: uploadedPhotos[0] || photoPresets[0].url,
       images: uploadedPhotos,
-      priceSlabs: [],
+      priceSlabs: editingListing?.priceSlabs ?? [],
       status,
     };
 
-    publishListing(listingPayload);
-    setIsFastSellOpen(false);
-    setEditingListing(null);
+    if (saving) return;
+    setSaving(true);
+    try {
+      await publishListing(listingPayload);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -1057,6 +1064,7 @@ export const FastSellModal: React.FC = () => {
             {step === 5 && (
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => handlePublish('draft')}
                 className="min-h-[48px] px-4 py-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 text-xs font-heading font-bold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
@@ -1076,6 +1084,7 @@ export const FastSellModal: React.FC = () => {
             ) : (
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => handlePublish('active')}
                 className="min-h-[48px] px-6 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white text-xs font-heading font-black shadow-soft transition flex items-center gap-1.5 active:scale-95"
               >

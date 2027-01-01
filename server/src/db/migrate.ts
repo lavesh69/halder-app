@@ -186,7 +186,7 @@ export function runMigrations() {
             name TEXT NOT NULL,
             slug TEXT NOT NULL,
             description TEXT DEFAULT '',
-            price REAL NOT NULL CHECK(price > 0),
+            price REAL NOT NULL CHECK(price >= 0),
             unit TEXT NOT NULL,
             available_quantity REAL NOT NULL CHECK(available_quantity >= 0),
             total_quantity REAL DEFAULT 0,
@@ -592,6 +592,41 @@ export function runMigrations() {
     `);
   } catch (chatMigErr: any) {
     console.warn('[Migration] Notice on chat schema enhancement:', chatMigErr.message);
+  }
+
+  // Classified ads use zero for an undisclosed price. Preserve all existing
+  // columns, indexes and triggers on installations with the old constraint.
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='products'").get() as { sql: string };
+  const oldCheck = /CHECK\s*\(\s*price\s*>\s*0\s*\)/i;
+  const oldUnits = /'box', 'quintal', 'ton'\)/;
+  if (oldCheck.test(table.sql) || oldUnits.test(table.sql)) {
+    const objects = db.prepare("SELECT sql FROM sqlite_master WHERE tbl_name='products' AND type IN ('index','trigger') AND sql IS NOT NULL").all() as { sql: string }[];
+    const create = table.sql.replace(/^CREATE TABLE\s+["\x60[]?products["\x60\]]?/i, 'CREATE TABLE products_repriced')
+      .replace(oldCheck, 'CHECK(price >= 0)')
+      .replace(oldUnits, "'box', 'quintal', 'ton', 'bag')");
+    const foreignKeys = db.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
+    db.exec('PRAGMA foreign_keys=OFF');
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      db.exec(create);
+      db.exec('INSERT INTO products_repriced SELECT * FROM products');
+      db.exec('DROP TABLE products');
+      db.exec('ALTER TABLE products_repriced RENAME TO products');
+      for (const obj of objects) db.exec(obj.sql);
+      if (db.prepare('PRAGMA foreign_key_check(products)').get()) throw new Error('Invalid product references');
+      db.exec('COMMIT');
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    } finally {
+      if (foreignKeys) db.exec('PRAGMA foreign_keys=ON');
+    }
+  }
+  const productColumns = db.prepare('PRAGMA table_info(products)').all();
+  for (const flag of ['is_featured', 'is_urgent']) {
+    if (!productColumns.some((column) => column.name === flag)) {
+      db.exec('ALTER TABLE products ADD COLUMN ' + flag + ' INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   console.log('[Migration] Database schema migrated successfully.');

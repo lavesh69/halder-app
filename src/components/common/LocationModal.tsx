@@ -42,11 +42,7 @@ export const LocationModal: React.FC = () => {
   const handleSelect = (area: string, city: string, coords?: { lat: number; lng: number }) => {
     setCurrentLocation(area);
     setActiveCity(city);
-    if (coords) {
-      setUserCoordinates(coords);
-    } else if (cityCoordinatesMap[city]) {
-      setUserCoordinates(cityCoordinatesMap[city]);
-    }
+    setUserCoordinates(coords ?? cityCoordinatesMap[city] ?? null);
     setIsLocationModalOpen(false);
     showToast(`📍 Location set to ${area}`);
   };
@@ -54,7 +50,7 @@ export const LocationModal: React.FC = () => {
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (customInput.trim()) {
-      handleSelect(customInput.trim(), customInput.split(',')[1]?.trim() || 'Local Market');
+      handleSelect(customInput.trim(), customInput.split(',')[1]?.trim() || customInput.trim());
       setCustomInput('');
     }
   };

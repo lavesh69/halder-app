@@ -1,5 +1,7 @@
+import type { Product } from '../../types';
+import { ApiClient } from '../../api/client';
 import React from 'react';
-import { useApp } from '../../context/appContextUtils';
+import { useApp, mapBackendProduct } from '../../context/appContextUtils';
 import { useTranslation } from '../../i18n';
 import { ListingCard } from '../common/ListingCard';
 import { Heart, ArrowLeft } from 'lucide-react';
@@ -8,7 +10,20 @@ export const FavoritesView: React.FC = () => {
   const { products, favorites, setCustomerTab } = useApp();
   const { t } = useTranslation();
 
-  const savedListings = products.filter((p) => favorites.includes(p.id));
+  const [savedProducts, setSavedProducts] = React.useState<Product[]>([]);
+  React.useEffect(() => {
+    let active = true;
+    if (ApiClient.hasToken() && favorites.length) {
+      ApiClient.getFavorites().then((items) => {
+        if (active) setSavedProducts(items.map((item) => mapBackendProduct(item, null)));
+      }).catch(() => { /* keep locally available entries */ });
+    }
+    return () => { active = false; };
+  }, [favorites]);
+
+  const savedListings = favorites.map((id) =>
+    products.find((item) => item.id === id) ?? savedProducts.find((item) => item.id === id)
+  ).filter((item): item is Product => !!item && item.isAvailable);
 
   return (
     <div className="space-y-6 pb-24 animate-fade-in">

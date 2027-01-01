@@ -22,6 +22,11 @@ export const FilterBottomSheet: React.FC = () => {
 
   // Calculate matching count
   const matchingCount = products.filter((p) => {
+    if (!p.isAvailable || p.outsideFeed) return false;
+    if (filterState.verifiedOnly && !p.sellerVerified) return false;
+    if (filterState.urgentOnly && !p.isUrgent) return false;
+    if (filterState.featuredOnly && !p.isFeatured) return false;
+    if (filterState.negotiableOnly && !p.isNegotiable) return false;
     if (filterState.category !== 'All' && p.category !== filterState.category) return false;
     if (filterState.organicOnly && !p.isOrganic) return false;
     if (filterState.availableTodayOnly && !p.isAvailableToday) return false;

@@ -1,3 +1,4 @@
+import { cityCoordinatesMap } from './geo';
 import { ApiClient } from '../api/client';
 
 export interface AgroWeatherInfo {
@@ -15,25 +16,16 @@ export interface AgroWeatherInfo {
   cachedAt?: string;
 }
 
-export const fetchAgroWeather = async (city = 'Dehradun'): Promise<AgroWeatherInfo> => {
+export const fetchAgroWeather = async (city: string, location?: { lat: number; lng: number } | null): Promise<AgroWeatherInfo | null> => {
   try {
-    const data = await ApiClient.getAgroWeather(city);
-    if (data && typeof data.temperature === 'number') {
-      return data as AgroWeatherInfo;
+    const coords = location ?? cityCoordinatesMap[city];
+    if (!coords) return null;
+    const data = await ApiClient.getAgroWeather(city, coords?.lat, coords?.lng);
+    if (Number.isFinite(data?.temperature) && !['safe_fallback', 'offline_fallback'].includes(data.source)) {
+      return data;
     }
-  } catch (err) {
-    console.warn('[AgroWeather] Backend proxy fetch failed, falling back to local valley estimate:', err);
+  } catch (error) {
+    console.warn('Weather unavailable', error);
   }
-
-  // Fallback realistic weather for Dehradun valley if offline
-  return {
-    temperature: 24,
-    humidity: 58,
-    condition: 'Pleasant & Sunny',
-    rainChance: 12,
-    advisory: 'Optimal soil moisture. Pluck tomatoes & greens early for peak crunchiness.',
-    harvestWindow: '5:00 AM — 8:30 AM',
-    source: 'offline_fallback',
-  };
+  return null;
 };
-

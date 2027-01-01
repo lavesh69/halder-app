@@ -33,7 +33,7 @@ export const FarmerSellerProfileModal: React.FC = () => {
 
   if (!selectedFarmer) return null;
 
-  const farmerProducts = products.filter((p) => p.farmerId === selectedFarmer.id);
+  const farmerProducts = products.filter((p) => p.isAvailable && p.farmerId === selectedFarmer.id);
 
   const handleOpenChat = () => {
     openFarmerChat(selectedFarmer, `Hello ${selectedFarmer.name}! I saw your farm listings on HALDER.`);

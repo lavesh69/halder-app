@@ -14,7 +14,10 @@ export class FarmerService {
            JOIN users u ON f.user_id = u.id
            WHERE f.id = ?`
         : `SELECT f.id, f.user_id, f.farm_name, f.description, f.location, f.city, f.latitude, f.longitude,
-                  f.verification_status, f.rating, f.total_orders, f.total_listings_count, f.response_rate,
+                  f.verification_status, f.latitude, f.longitude,
+              (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as reviews_count,
+              (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as rating,
+              f.total_orders, f.total_listings_count, f.response_rate,
                   f.joined_year, f.avatar, f.cover_image, f.created_at, f.updated_at, u.name
            FROM farmer_profiles f
            JOIN users u ON f.user_id = u.id
@@ -66,7 +69,10 @@ export class FarmerService {
 
     const result = Database.query<any>(
       `SELECT f.id, f.user_id, f.farm_name, f.description, f.location, f.city,
-              f.rating, f.total_orders, f.total_listings_count, f.response_rate,
+              f.latitude, f.longitude,
+              (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as reviews_count,
+              (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as rating,
+              f.total_orders, f.total_listings_count, f.response_rate,
               f.joined_year, f.avatar, f.cover_image, f.verification_status,
               u.name, u.phone
        FROM farmer_profiles f

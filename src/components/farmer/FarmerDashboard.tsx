@@ -22,6 +22,7 @@ export const FarmerDashboard: React.FC = () => {
     products,
     setIsFastSellOpen,
     setEditingListing,
+    userCoordinates,
     setFarmerTab,
     activeCity,
     currentUser,
@@ -60,7 +61,7 @@ export const FarmerDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <span className="text-xs font-semibold text-[#176B45] dark:text-[#5FB383]">
-            Green Valley Organic Farm • {activeCity}
+            {currentUser?.name || 'Farm'} • {activeCity}
           </span>
           <h2 className="text-2xl sm:text-3xl font-heading font-black text-[#202923] dark:text-[#F2F5F3]">
             Good morning, {currentFarmerName} 🌾
@@ -220,7 +221,7 @@ export const FarmerDashboard: React.FC = () => {
         {/* Left Column (2 Cols on Desktop) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Live Agro-Weather & AI Advisory Widget */}
-          <WeatherAdvisoryWidget city={activeCity} />
+          <WeatherAdvisoryWidget city={activeCity} coordinates={userCoordinates} />
 
           {/* Active Crop Advertisements Section */}
           <div className="space-y-3">

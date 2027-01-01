@@ -99,7 +99,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           <div className="absolute bottom-2 left-2">
             <span className="text-[10px] font-bold text-white bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-full flex items-center gap-1">
               <MapPin className="w-2.5 h-2.5 text-[#5FB383]" />
-              {product.distanceKm} km
+              {Number.isFinite(product.distanceKm) ? product.distanceKm + ' km' : product.city}
             </span>
           </div>
         </div>
@@ -190,7 +190,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           <div className="absolute bottom-1.5 left-1.5 z-10">
             <span className="text-[10px] font-bold text-white bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-full flex items-center gap-1">
               <MapPin className="w-2.5 h-2.5 text-[#5FB383]" />
-              {product.distanceKm} km
+              {Number.isFinite(product.distanceKm) ? product.distanceKm + ' km' : product.city}
             </span>
           </div>
 

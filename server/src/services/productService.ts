@@ -98,7 +98,8 @@ export class ProductService {
              c.name as category_name,
              c.emoji as category_emoji,
              f.farm_name,
-             f.rating as farmer_rating,
+             (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as farmer_rating,
+             (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as farmer_reviews_count,
              f.verification_status,
              u.name as farmer_name,
              CASE WHEN ? = 0 OR p.show_phone_number = 0 THEN '' ELSE u.phone END as farmer_phone,
@@ -183,8 +184,8 @@ export class ProductService {
           const dist = calculateHaversineDistanceKm(
             params.latitude!,
             params.longitude!,
-            p.latitude || 30.3165,
-            p.longitude || 78.0322
+            p.latitude,
+            p.longitude
           );
           const transit = getTransitEstimate(dist);
           return {
@@ -223,17 +224,7 @@ export class ProductService {
     sql += ' LIMIT ? OFFSET ?';
     sqlParams.push(limit, offset);
 
-    const products = Database.query<any>(sql, sqlParams).map((p) => {
-      const defaultDist = 4.5;
-      const transit = getTransitEstimate(defaultDist);
-      return {
-        ...p,
-        distance_km: defaultDist,
-        transit_estimate: transit,
-        delivery_mode: transit.mode,
-        delivery_mode_name: transit.modeName,
-      };
-    });
+    const products = Database.query<any>(sql, sqlParams);
 
     const standardResult = {
       products,
@@ -246,14 +237,15 @@ export class ProductService {
   }
 
 
-  static getById(id: string, isAuthenticated: boolean = false) {
+  static getById(id: string, isAuthenticated: boolean = false, countView = false) {
     const exposePhone = isAuthenticated ? 1 : 0;
     const product = Database.get<any>(
       `SELECT p.*,
               c.name as category_name,
               c.emoji as category_emoji,
               f.farm_name,
-              f.rating as farmer_rating,
+              (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as farmer_rating,
+             (SELECT COUNT(*) FROM reviews r WHERE r.farmer_id = f.id) as farmer_reviews_count,
               f.verification_status,
               f.location as farm_location,
               f.total_orders as farmer_total_orders,
@@ -274,7 +266,7 @@ export class ProductService {
     }
 
     // High-concurrency optimization: update views_count asynchronously so read latency is not blocked by SQLite write locks
-    setImmediate(() => {
+    if (countView) setImmediate(() => {
       try {
         Database.run('UPDATE products SET views_count = views_count + 1 WHERE id = ?', [id]);
       } catch {
@@ -431,8 +423,8 @@ export class ProductService {
           data.freshnessTag || 'Crisp Morning Harvest',
           sanitizeText(data.location),
           data.city || data.district || 'Dehradun',
-          data.latitude || 30.3165,
-          data.longitude || 78.0322,
+          data.latitude ?? null,
+          data.longitude ?? null,
           primaryImage,
           listingStatus,
           data.showPhoneNumber === false ? 0 : 1,
@@ -508,8 +500,8 @@ export class ProductService {
       updates.image = await StorageService.processImagePayload(updates.image, 'produce', baseUrl);
     }
 
-    if (updates.price !== undefined && updates.price <= 0) {
-      throw AppError.badRequest('Price must be greater than zero.');
+    if (updates.price !== undefined && (!Number.isFinite(updates.price) || updates.price < 0 || updates.price > 1000000)) {
+      throw AppError.badRequest('Invalid product price.');
     }
     const availableQty = updates.availableQuantity !== undefined ? updates.availableQuantity : updates.available_quantity;
     if (availableQty !== undefined && availableQty < 0) {
@@ -519,6 +511,14 @@ export class ProductService {
     const fields: string[] = [];
     const values: any[] = [];
 
+    for (const [key, column] of Object.entries({
+      isFeatured: 'is_featured', isUrgent: 'is_urgent', showPhoneNumber: 'show_phone_number',
+    })) {
+      if (typeof updates[key] === 'boolean') {
+        fields.push(column + ' = ?');
+        values.push(updates[key] ? 1 : 0);
+      }
+    }
     if (updates.name !== undefined) {
       fields.push('name = ?');
       values.push(sanitizeText(updates.name));
@@ -536,8 +536,37 @@ export class ProductService {
       values.push(updates.unit);
     }
     if (availableQty !== undefined) {
-      fields.push('available_quantity = ?');
-      values.push(availableQty);
+      fields.push('available_quantity = ?', 'stock_status = ?');
+      values.push(availableQty, availableQty === 0 ? 'out_of_stock' : 'available');
+    }
+    if (updates.totalQuantity !== undefined && Number.isFinite(updates.totalQuantity)) {
+      fields.push('total_quantity = ?');
+      values.push(updates.totalQuantity);
+    }
+    if (updates.minOrderQuantity > 0) {
+      fields.push('min_order_quantity = ?');
+      values.push(updates.minOrderQuantity);
+    }
+    if (updates.category) {
+      const category = Database.get<{ id: string }>(
+        'SELECT id FROM categories WHERE id = ? OR LOWER(name) = LOWER(?)', [updates.category, updates.category]
+      );
+      if (category) {
+        fields.push('category_id = ?');
+        values.push(category.id);
+      }
+    }
+    for (const key of ['location', 'city', 'district', 'state', 'village'] as const) {
+      if (typeof updates[key] === 'string') {
+        fields.push(key + ' = ?');
+        values.push(sanitizeText(updates[key]));
+      }
+    }
+    if (Number.isFinite(updates.latitude) && Number.isFinite(updates.longitude)) {
+      fields.push('latitude = ?', 'longitude = ?');
+      values.push(updates.latitude, updates.longitude);
+    } else if (updates.city && updates.city !== existing.city) {
+      fields.push('latitude = NULL', 'longitude = NULL');
     }
     if (updates.isOrganic !== undefined) {
       fields.push('is_organic = ?');
@@ -744,6 +773,7 @@ export class ProductService {
       );
     });
 
+    this.invalidateListCache();
     return ProductService.getById(productId);
   }
 
@@ -782,6 +812,7 @@ export class ProductService {
       );
     }
 
+    this.invalidateListCache();
     return ProductService.getById(productId);
   }
 
@@ -792,6 +823,7 @@ export class ProductService {
     }
 
     Database.run("UPDATE products SET status = 'unavailable', moderation_status = 'flagged' WHERE id = ?", [id]);
+    this.invalidateListCache();
     return { success: true, message: 'Product listing removed from marketplace' };
   }
 }

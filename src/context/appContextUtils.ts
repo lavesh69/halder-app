@@ -151,7 +151,7 @@ export interface AppContextType {
   setIsFastSellOpen: (open: boolean) => void;
   editingListing: Product | null;
   setEditingListing: (p: Product | null) => void;
-  publishListing: (listingData: any) => void;
+  publishListing: (listingData: any) => Promise<void>;
   addProduct: (listingData: any) => void;
   updateProductStatusAction: (productId: string, action: 'pause' | 'resume' | 'mark_sold' | 'renew') => Promise<void>;
 
@@ -218,7 +218,6 @@ export interface AppContextType {
   updateProduct: (productId: string, updates: Partial<Product>) => void;
   bulkUpdateProducts: (productIds: string[], updates: Partial<Product>) => void;
   bulkDeleteProducts: (productIds: string[]) => void;
-  boostProduct: (productId: string, plan: 'featured' | 'urgent' | 'combo') => void;
   deleteProduct: (productId: string) => void;
   resetDemoData: () => void;
   clearAllDummyAccounts: () => Promise<void>;
@@ -364,12 +363,18 @@ export const mapBackendProduct = (
     if (userCoordinates && lat !== undefined && lng !== undefined && !isNaN(lat) && !isNaN(lng)) {
       return Math.round(calculateHaversineDistanceKm(userCoordinates, { lat, lng }) * 10) / 10;
     }
-    return typeof p.distance_km === 'number' ? p.distance_km : 2.1;
+    return typeof p.distance_km === 'number' ? p.distance_km : Number.NaN;
   })(),
   latitude: p.latitude !== undefined && p.latitude !== null ? Number(p.latitude) : undefined,
   longitude: p.longitude !== undefined && p.longitude !== null ? Number(p.longitude) : undefined,
   isOrganic: Boolean(p.is_organic),
   availableToday: Boolean(p.available_today),
+  isAvailableToday: Boolean(p.available_today),
+  isFeatured: Boolean(p.is_featured),
+  isUrgent: Boolean(p.is_urgent),
+  showPhoneNumber: Boolean(p.show_phone_number ?? true),
+  sellerVerified: p.verification_status === 'verified',
+  sellerReviews: Number(p.farmer_reviews_count ?? 0),
   isAvailable: p.status === 'active' || p.status === undefined,
   status: p.status || 'active',
   freshnessTag: p.freshness_tag || 'Fresh Harvest',
@@ -377,9 +382,9 @@ export const mapBackendProduct = (
   images: Array.isArray(p.images) ? p.images : p.image ? [p.image] : [],
   priceSlabs: Array.isArray(p.price_slabs) ? p.price_slabs : Array.isArray(p.priceSlabs) ? p.priceSlabs : undefined,
   price_slabs: Array.isArray(p.price_slabs) ? p.price_slabs : Array.isArray(p.priceSlabs) ? p.priceSlabs : undefined,
-  rating: p.rating || 5.0,
-  viewsCount: p.views_count || 12,
-  likesCount: p.likes_count || 4,
+  rating: Number(p.farmer_rating ?? p.rating ?? 0),
+  viewsCount: p.views_count ?? 0,
+  likesCount: p.likes_count ?? 0,
   createdAt: p.created_at || p.createdAt || new Date().toISOString(),
   createdAtTime: p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Today',
 });

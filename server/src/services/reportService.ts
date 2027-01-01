@@ -29,6 +29,16 @@ export class ReportService {
       }
     }
 
+    let reportedUserId = data.reportedUserId;
+    if (data.productId) {
+      const seller = Database.get<{ user_id: string }>(
+        'SELECT f.user_id FROM products p JOIN farmer_profiles f ON f.id = p.farmer_id WHERE p.id = ?',
+        [data.productId]
+      );
+      if (!seller) throw AppError.notFound('Listing not found');
+      reportedUserId = seller.user_id;
+    }
+
     const id = `ticket-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     const now = new Date().toISOString();
     const cleanReason = sanitizeText(data.reason);
@@ -59,7 +69,7 @@ export class ReportService {
         category, priority, reason, description, evidence_url, status, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
       [
-        id, reporterId, data.orderId || null, data.productId || null, data.reportedUserId || null,
+        id, reporterId, data.orderId || null, data.productId || null, reportedUserId || null,
         cleanCategory, cleanPriority, cleanReason, cleanDesc, cleanEvidence, now
       ]
     );
@@ -75,7 +85,7 @@ export class ReportService {
       reporter_id: reporterId,
       order_id: data.orderId,
       product_id: data.productId,
-      reported_user_id: data.reportedUserId,
+      reported_user_id: reportedUserId,
       category: cleanCategory,
       priority: cleanPriority,
       reason: cleanReason,

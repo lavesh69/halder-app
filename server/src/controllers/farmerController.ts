@@ -348,27 +348,39 @@ export class FarmerController {
     try {
       const farmerId = getParam(req, 'id');
 
-      // Repeat customer count
-      const repeatCust = Database.get<any>(`
-        SELECT COUNT(DISTINCT customer_id) as count
-        FROM orders
-        WHERE farmer_id = ?
-        GROUP BY customer_id
-        HAVING COUNT(*) > 1
-      `, [farmerId]);
+      if (req.user?.role !== 'admin' && req.user?.farmerProfileId !== farmerId) {
+        return res.status(403).json({ success: false, error: { message: 'Only the farmer can view these insights.' } });
+      }
 
-      // Best selling crops
+      const summary = Database.get<any>(`
+        SELECT COUNT(*) AS total_orders_count,
+               COUNT(CASE WHEN order_status = 'delivered' THEN 1 END) AS delivered_orders_count,
+               COALESCE(SUM(CASE WHEN order_status = 'delivered' THEN subtotal ELSE 0 END), 0) AS total_sales_amount
+        FROM orders WHERE farmer_id = ?
+      `, [farmerId]);
+      const month = Database.get<any>(`
+        SELECT COALESCE(SUM(subtotal), 0) AS sales,
+               CAST(strftime('%d', 'now') AS INTEGER) AS elapsed,
+               CAST(strftime('%d', 'now', 'start of month', '+1 month', '-1 day') AS INTEGER) AS days
+        FROM orders WHERE farmer_id = ? AND order_status = 'delivered'
+          AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')
+      `, [farmerId]);
+      const buyers = Database.get<any>(`
+        SELECT COUNT(*) AS total_unique_customers,
+               COUNT(CASE WHEN deliveries > 1 THEN 1 END) AS repeat_buyers_count
+        FROM (SELECT customer_id, COUNT(*) AS deliveries FROM orders
+              WHERE farmer_id = ? AND order_status = 'delivered' GROUP BY customer_id)
+      `, [farmerId]);
       const topProducts = Database.query(`
-        SELECT oi.product_name_snapshot as name, 
-               SUM(oi.quantity) as total_qty, 
-               SUM(oi.subtotal) as total_revenue,
-               p.image
+        SELECT oi.product_name_snapshot AS product_name, oi.product_name_snapshot AS name,
+               SUM(oi.quantity) AS total_qty_sold, SUM(oi.quantity) AS total_qty,
+               SUM(oi.subtotal) AS total_revenue, COUNT(DISTINCT oi.order_id) AS order_count, p.image
         FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id
         JOIN products p ON oi.product_id = p.id
-        WHERE oi.farmer_id = ?
-        GROUP BY oi.product_id
-        ORDER BY total_revenue DESC
-        LIMIT 5
+        WHERE o.farmer_id = ? AND o.order_status = 'delivered'
+        GROUP BY oi.product_id, oi.product_name_snapshot
+        ORDER BY total_revenue DESC LIMIT 5
       `, [farmerId]);
 
       // Customer reviews breakdown
@@ -384,14 +396,14 @@ export class FarmerController {
       res.json({
         success: true,
         data: {
-          repeatCustomersCount: repeatCust?.count || 0,
+          monthlyProjection: { estimatedMonthEndSales: Math.round(month.sales * month.days / month.elapsed) },
+          summary: { ...summary, ...buyers },
+          repeatCustomerRate: buyers.total_unique_customers
+            ? (100 * buyers.repeat_buyers_count / buyers.total_unique_customers).toFixed(1) + '%' : '0%',
+          repeatCustomersCount: buyers.repeat_buyers_count,
+          bestSellers: topProducts,
           bestSellingProducts: topProducts,
           recentReviews: reviews,
-          monthlyProjection: {
-            estimatedMonthEndSales: 15400,
-            growthPercentageVsLastMonth: 18.5,
-            healthScore: 94
-          }
         }
       });
     } catch (err) {

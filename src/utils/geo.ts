@@ -4,6 +4,18 @@ export interface Coordinates {
 }
 
 export const cityCoordinatesMap: Record<string, Coordinates> = {
+  'Delhi NCR': { lat: 28.6139, lng: 77.209 },
+  Delhi: { lat: 28.6139, lng: 77.209 },
+  Gurugram: { lat: 28.4595, lng: 77.0266 },
+  Noida: { lat: 28.5355, lng: 77.391 },
+  Mumbai: { lat: 19.076, lng: 72.8777 },
+  Chandigarh: { lat: 30.7333, lng: 76.7794 },
+  Karnal: { lat: 29.6857, lng: 76.9905 },
+  Lucknow: { lat: 26.8467, lng: 80.9462 },
+  Jaipur: { lat: 26.9124, lng: 75.7873 },
+  Ahmedabad: { lat: 23.0225, lng: 72.5714 },
+  Pune: { lat: 18.5204, lng: 73.8567 },
+  Hyderabad: { lat: 17.385, lng: 78.4867 },
   Dehradun: { lat: 30.3165, lng: 78.0322 },
   Rishikesh: { lat: 30.0869, lng: 78.2676 },
   Haridwar: { lat: 29.9457, lng: 78.1642 },

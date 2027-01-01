@@ -32,7 +32,7 @@ async function request(path: string, options: { method?: string; body?: any; tok
 describe('HALDER — Agricultural Classifieds Marketplace Test Suite', () => {
   before(async () => {
     runMigrations();
-    seedDatabase();
+    await seedDatabase();
     await new Promise<void>((resolve) => {
       server = app.listen(PORT, '127.0.0.1', () => {
         console.log(`[Marketplace Test Server] Running on ${baseUrl}`);
@@ -63,6 +63,45 @@ describe('HALDER — Agricultural Classifieds Marketplace Test Suite', () => {
     assert.strictEqual(frmRes.status, 200);
     farmerToken = frmRes.data.data.token;
     assert.ok(farmerToken);
+  });
+
+  it('Fast Sell saves unpriced drafts, publishes edits and respects the requested city', async () => {
+    const post = await request('/products', {
+      method: 'POST', token: farmerToken,
+      body: { name: 'Tomatoes from Mumbai', category: 'Vegetables', price: 0, unit: 'bag',
+        availableQuantity: 15, status: 'draft', city: 'Mumbai', latitude: 19.076, longitude: 72.8777 },
+    });
+    assert.strictEqual(post.status, 201);
+    const draft = post.data.data;
+    assert.strictEqual(draft.status, 'draft');
+    const feed = async (lat: number, lng: number) => {
+      const res = await request(`/products?latitude=${lat}&longitude=${lng}&radiusKm=300`);
+      assert.strictEqual(res.status, 200);
+      return res.data.data.products.some((p: {id: string}) => p.id === draft.id);
+    };
+    assert.strictEqual(await feed(19.076, 72.8777), false);
+    const edit = await request('/products/' + draft.id, {
+      method: 'PATCH', token: farmerToken, body: { price: 0, status: 'active', showPhoneNumber: false },
+    });
+    assert.strictEqual(edit.status, 200);
+    assert.strictEqual(edit.data.data.show_phone_number, 0);
+    assert.strictEqual(await feed(19.076, 72.8777), true);
+    assert.strictEqual(await feed(30.3165, 78.0322), false);
+    const report = await request('/reports', {
+      method: 'POST', token: customerToken,
+      body: { productId: draft.id, reason: 'Incorrect listing details', reportedUserId: draft.farmer_id },
+    });
+    assert.strictEqual(report.status, 201);
+    const me = await request('/auth/me', { token: farmerToken });
+    assert.strictEqual(report.data.data.reported_user_id, me.data.data.user.id);
+    const fav = await request('/favorites/' + draft.id, { method: 'POST', token: customerToken });
+    assert.strictEqual(fav.status, 201);
+    const saved = await request('/favorites', { token: customerToken });
+    assert.ok(saved.data.data.some((p: {id: string}) => p.id === draft.id));
+    const insights = await request('/farmers/' + draft.farmer_id + '/business-insights', { token: farmerToken });
+    assert.strictEqual(insights.status, 200);
+    assert.ok(Array.isArray(insights.data.data.bestSellers));
+    assert.ok(Number.isFinite(insights.data.data.summary.total_sales_amount));
   });
 
   // --- MODULE 1: Direct Mandi Post an Ad System ---

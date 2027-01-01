@@ -89,6 +89,9 @@ export interface Product {
   images?: string[];
   isOrganic?: boolean;
   isAvailableToday?: boolean;
+  sellerVerified?: boolean;
+  sellerReviews?: number;
+  outsideFeed?: boolean;
   isNegotiable?: boolean;
   harvestDate?: string;
   freshnessTag?: string;

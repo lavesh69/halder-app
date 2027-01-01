@@ -75,6 +75,9 @@ export class OrderService {
           throw AppError.badRequest(`Product "${product.name}" is currently unavailable in the mandi.`);
         }
 
+        if (product.price <= 0) {
+          throw AppError.badRequest('Contact the seller to agree on a price before ordering.');
+        }
         if (product.available_quantity < itemInput.quantity) {
           throw AppError.badRequest(
             `Insufficient stock for "${product.name}". Available: ${product.available_quantity} ${product.unit}, Requested: ${itemInput.quantity} ${product.unit}`,

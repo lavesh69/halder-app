@@ -51,7 +51,8 @@ export const ListingDetailModal: React.FC = () => {
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('Fraud or scam');
-  const [hasReported, setHasReported] = useState(false);
+  const [reportedId, setReportedId] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [showPhoneModal, setShowPhoneModal] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -75,11 +76,11 @@ export const ListingDetailModal: React.FC = () => {
   if (!selectedProduct) return null;
 
   const similarProducts = products
-    .filter((p) => p.id !== selectedProduct.id && (p.category === selectedProduct.category || p.distanceKm <= 15))
+    .filter((p) => p.isAvailable && !p.outsideFeed && p.id !== selectedProduct.id && (p.category === selectedProduct.category || p.distanceKm <= 15))
     .slice(0, 5);
 
-  const currentUserId = currentUser?.farmerProfileId || currentUser?.id || '';
-  const isOwner = selectedProduct.farmerId === currentUserId || (currentUser?.name && selectedProduct.farmerName === currentUser.name);
+  const isOwner = !!currentUser?.farmerProfileId && selectedProduct.farmerId === currentUser.farmerProfileId;
+  const hasReported = reportedId === selectedProduct.id;
 
 
   const farmer = (farmers.find((f) => f.id === selectedProduct.farmerId) || {
@@ -88,16 +89,13 @@ export const ListingDetailModal: React.FC = () => {
     farmName: selectedProduct.farmName || 'Direct Farm Harvest',
     phone: selectedProduct.farmerPhone || '',
     avatar: selectedProduct.farmerAvatar || 'https://images.unsplash.com/photo-1595273670150-bd0c3c392e46?w=200',
-    rating: selectedProduct.rating || 4.8,
-    reviewsCount: 34,
+    rating: selectedProduct.rating,
+    reviewsCount: selectedProduct.sellerReviews ?? 0,
     location: selectedProduct.location || 'Local Mandi',
     distanceKm: selectedProduct.distanceKm || 3,
     crops: [selectedProduct.name],
-    isVerified: true,
-    verification_status: 'verified' as const,
-    totalSales: 120,
-    activeListingsCount: 4,
-    responseRate: 98,
+    verified: selectedProduct.sellerVerified,
+    verification_status: selectedProduct.sellerVerified ? 'verified' : 'pending',
   }) as unknown as any;
   const favorite = isFavorite(selectedProduct.id);
   const photos = selectedProduct.images && selectedProduct.images.length > 0
@@ -115,40 +113,35 @@ export const ListingDetailModal: React.FC = () => {
   };
 
   const handleReportSubmit = async () => {
+    if (reporting) return;
+    setReporting(true);
     try {
-      await ApiClient.submitReport({
+      const ticket = await ApiClient.submitReport({
         productId: selectedProduct.id,
-        reportedUserId: selectedProduct.farmerId,
         reason: reportReason,
         description: `Flagged from ad detail: ${selectedProduct.name} (ID: ${selectedProduct.id})`,
         category: 'middleman_complaint',
         priority: 'high',
       });
-    } catch (e: any) {
-      console.warn('[HALDER Report] Server notice:', e?.message || e);
+      if (!ticket?.id) throw new Error('Report was not confirmed.');
+      setReportedId(selectedProduct.id);
+      showToast('Report submitted for review.', 'success');
+    } catch (error: any) {
+      showToast(error.message || 'Report failed. Please try again.', 'error');
+    } finally {
+      setReporting(false);
     }
-    setHasReported(true);
-    showToast('Report submitted. Moderation team will review this listing within 2 hours.', 'success');
   };
 
   const isSold = selectedProduct.status === 'sold';
 
   const handleToggleSoldStatus = async () => {
-    try {
-      const action = isSold ? 'renew' : 'mark_sold';
-      await updateProductStatusAction(selectedProduct.id, action);
-      setSelectedProduct({
-        ...selectedProduct,
-        status: isSold ? 'active' : 'sold',
-        isAvailable: isSold,
-      });
-      showToast(
-        isSold ? t('ad.relist') : t('ad.status_sold'),
-        'success'
-      );
-    } catch {
-      showToast('Failed to update status', 'error');
+    if (isSold || !selectedProduct.isAvailable) {
+      setEditingListing(selectedProduct);
+      setIsFastSellOpen(true);
+      return;
     }
+    await updateProductStatusAction(selectedProduct.id, 'mark_sold');
   };
 
   const handleOpenChat = () => {
@@ -266,7 +259,7 @@ export const ListingDetailModal: React.FC = () => {
             <div className="flex items-center gap-2 text-xs font-bold">
               <span className="bg-black/60 backdrop-blur-md px-2.5 py-0.5 rounded-full flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-                {selectedProduct.distanceKm} km from you
+                {Number.isFinite(selectedProduct.distanceKm) ? selectedProduct.distanceKm + ' km from you' : selectedProduct.city}
               </span>
               <span className="bg-black/60 backdrop-blur-md px-2.5 py-0.5 rounded-full flex items-center gap-1">
                 <Eye className="w-3.5 h-3.5" />
@@ -354,7 +347,7 @@ export const ListingDetailModal: React.FC = () => {
                   100% Direct Farm Harvest
                 </span>
                 <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                  Zero middlemen markups • Directly sourced from local verified farmers
+                  Zero middlemen markups • Direct contact with the seller
                 </span>
               </div>
             </div>
@@ -467,10 +460,10 @@ export const ListingDetailModal: React.FC = () => {
                   </p>
                   <div className="flex items-center gap-3 mt-1 text-[11px] text-zinc-600 dark:text-zinc-300 font-medium">
                     <span className="text-amber-600 dark:text-amber-400 font-bold">
-                      ⭐ {selectedProduct.rating}
+                      {selectedProduct.rating ? '⭐ ' + selectedProduct.rating.toFixed(1) : 'No reviews yet'}
                     </span>
                     <span>📍 {selectedProduct.location}</span>
-                    <span className="text-emerald-600 font-bold">98% Response</span>
+                    {selectedProduct.sellerVerified && <span className="text-emerald-600 font-bold">Verified seller</span>}
                   </div>
                 </div>
               </div>
@@ -566,7 +559,7 @@ export const ListingDetailModal: React.FC = () => {
                         {simProd.name}
                       </h5>
                       <span className="text-[10px] text-zinc-400 block mt-0.5">
-                        📍 {simProd.distanceKm} km
+                        📍 {Number.isFinite(simProd.distanceKm) ? simProd.distanceKm + ' km' : simProd.city}
                       </span>
                     </div>
                   </div>
@@ -676,8 +669,8 @@ export const ListingDetailModal: React.FC = () => {
                     ✓
                   </div>
                   <h4 className="font-bold text-sm text-zinc-900 dark:text-white">Thank you for reporting!</h4>
-                  <p className="text-xs text-zinc-500">Our safety and moderation team will review this listing within 2 hours.</p>
-                  <button onClick={() => { setShowReportModal(false); setHasReported(false); }} className="mt-3 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">
+                  <p className="text-xs text-zinc-500">Your report has been sent to the moderation team.</p>
+                  <button onClick={() => { setShowReportModal(false); }} className="mt-3 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">
                     Done
                   </button>
                 </div>
@@ -709,7 +702,7 @@ export const ListingDetailModal: React.FC = () => {
                       Cancel
                     </button>
                     <button
-                      onClick={handleReportSubmit}
+                      disabled={reporting} onClick={handleReportSubmit}
                       className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-soft transition"
                     >
                       Submit Report
@@ -732,7 +725,7 @@ export const ListingDetailModal: React.FC = () => {
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-zinc-900 dark:text-white">Seller Contact Number</h3>
-                    <p className="text-[11px] text-zinc-500">Verified Seller on HALDER</p>
+                    <p className="text-[11px] text-zinc-500">{selectedProduct.sellerVerified ? 'Verified seller' : 'Seller contact'}</p>
                   </div>
                 </div>
                 <button onClick={() => setShowPhoneModal(false)} className="p-1.5 text-zinc-400 hover:text-zinc-600 rounded-lg">
@@ -747,7 +740,7 @@ export const ListingDetailModal: React.FC = () => {
                     <span className="text-xl font-black text-zinc-900 dark:text-white tracking-wider block font-mono">
                       {selectedProduct.farmerPhone || farmer?.phone}
                     </span>
-                    <span className="text-[10px] text-emerald-600 font-bold">✓ Phone Verified by HALDER</span>
+                    <span className="text-[10px] text-emerald-600 font-bold">Number shared by seller</span>
                   </>
                 ) : (
                   <div className="py-1 space-y-1">

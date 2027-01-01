@@ -125,6 +125,25 @@ async function runFrontendUiTests() {
     ensureLanguageLoaded('ur'),
   ]);
 
+  const { closestCategory } = await import('../../src/utils/photoMatch');
+  testCase('Photo matching requires a close match and rejects ambiguous categories', () => {
+    const red = new Uint8ClampedArray([200, 20, 20, 255]);
+    const blue = new Uint8ClampedArray([10, 40, 200, 255]);
+    assert.strictEqual(closestCategory(red, [['Fruits', red], ['Dairy', blue]]), 'Fruits');
+    assert.strictEqual(closestCategory(red, [['Dairy', blue]]), null);
+    assert.strictEqual(closestCategory(red, [['Fruits', red], ['Vegetables', red]]), null);
+  });
+
+  testCase('Listing flags, hidden phone and zero counters survive the API mapping', () => {
+    const mapped = mapBackendProduct({ id: 'fresh', available_today: 1, is_featured: 1,
+      is_urgent: 1, verification_status: 'verified', show_phone_number: 0, views_count: 0, likes_count: 0 });
+    assert.ok(mapped.isAvailableToday && mapped.isFeatured && mapped.isUrgent && mapped.sellerVerified);
+    assert.strictEqual(mapped.showPhoneNumber, false);
+    assert.strictEqual(mapped.viewsCount, 0);
+    assert.strictEqual(mapped.likesCount, 0);
+    assert.strictEqual(mapped.rating, 0);
+  });
+
   testCase('1. CustomerProfileView renders localized auth.logout across English, Hindi, Punjabi, Urdu', () => {
     globalThis.localStorage.setItem('halder-loggedin', 'true');
     const expectations: Array<{ lang: 'en' | 'hi' | 'pa' | 'ur'; expected: string }> = [

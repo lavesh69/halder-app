@@ -22,31 +22,14 @@ export const FarmerBusinessInsightsModal: React.FC<Props> = ({ isOpen, onClose, 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    ApiClient.getFarmerBusinessInsights(farmerId)
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        console.warn('Failed to load business insights, using demo metrics:', err);
-        if (active) {
-          setData({
-            summary: {
-              total_sales_amount: 14850,
-              total_orders_count: 24,
-              delivered_orders_count: 22,
-              repeat_buyers_count: 8,
-              total_unique_customers: 14,
-            },
-            repeatCustomerRate: '57.1%',
-            bestSellers: [
-              { product_name: 'Organic Basmati Rice (Pusa 1121)', total_qty_sold: 140, total_revenue: 12600, order_count: 14 },
-              { product_name: 'Desi Red Tomato', total_qty_sold: 85, total_revenue: 3400, order_count: 8 },
-              { product_name: 'A2 Pure Cow Milk', total_qty_sold: 45, total_revenue: 3150, order_count: 12 },
-            ],
-            recentOrders: [],
-          });
-        }
-      })
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setIsLoading(true);
+      setData(null);
+      const result = await ApiClient.getFarmerBusinessInsights(farmerId);
+      if (active && result?.summary) setData(result);
+    })
+      .catch(() => { if (active) setData(null); })
       .finally(() => {
         if (active) setIsLoading(false);
       });
@@ -108,6 +91,8 @@ export const FarmerBusinessInsightsModal: React.FC<Props> = ({ isOpen, onClose, 
         <div className="p-4 sm:p-6 overflow-y-auto space-y-6">
           {isLoading ? (
             <div className="py-12 text-center text-xs text-zinc-400">Loading business metrics...</div>
+          ) : !data ? (
+            <p role="alert">Business data is unavailable. Reopen Insights to try again.</p>
           ) : (
             <>
               {/* Top Stats Cards */}
@@ -142,8 +127,8 @@ export const FarmerBusinessInsightsModal: React.FC<Props> = ({ isOpen, onClose, 
 
                 <div className="p-3.5 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200/70 dark:border-zinc-700/70">
                   <span className="text-[10px] font-bold text-zinc-500 uppercase block">Fulfillment Rate</span>
-                  <span className="text-lg font-black text-emerald-600 mt-1 block">96.8%</span>
-                  <span className="text-[10px] text-zinc-400 mt-0.5 block">High customer satisfaction</span>
+                  <span className="text-lg font-black text-emerald-600 mt-1 block">{data.summary.total_orders_count > 0 ? (100 * data.summary.delivered_orders_count / data.summary.total_orders_count).toFixed(1) + '%' : '—'}</span>
+                  <span className="text-[10px] text-zinc-400 mt-0.5 block">Delivered orders / total orders</span>
                 </div>
               </div>
 

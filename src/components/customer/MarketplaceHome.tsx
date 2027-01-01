@@ -7,6 +7,7 @@ import { handleAvatarError, DEFAULT_AVATAR_IMAGE } from '../../utils/imageFallba
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { ExploreCategoriesModal } from './ExploreCategoriesModal';
 import { SponsoredAdBanner } from './SponsoredAdBanner';
+import { suggestCategory } from '../../utils/photoMatch';
 import { ProductCategory } from '../../types';
 import {
   Search,
@@ -47,7 +48,7 @@ export const MarketplaceHome: React.FC = () => {
   const [isExploreCategoriesOpen, setIsExploreCategoriesOpen] = useState(false);
   const [isAgriVisionOpen, setIsAgriVisionOpen] = useState(false);
   const [scannedPhotoUrl, setScannedPhotoUrl] = useState<string | null>(null);
-  const [detectedCategory, setDetectedCategory] = useState<ProductCategory>('Vegetables');
+  const [detectedCategory, setDetectedCategory] = useState<ProductCategory | null>(null);
 
   const getCategoryLabel = (cat: string) => {
     switch (cat) {
@@ -66,7 +67,11 @@ export const MarketplaceHome: React.FC = () => {
   };
 
   const {
-    products,
+    products: listings,
+    setUserCoordinates,
+    setIsPostRequirementOpen,
+    setIsLoginModalOpen,
+    isLoggedIn,
     isLoadingProducts,
     refreshProducts,
     farmers,
@@ -86,18 +91,25 @@ export const MarketplaceHome: React.FC = () => {
     setSearchQuery,
   } = useApp();
 
+  const products = listings.filter((item) => item.isAvailable && !item.outsideFeed);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const handleCameraScan = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setDetectedCategory('Vegetables');
+      e.target.value = '';
+      setDetectedCategory(null);
+      if (!file.type.startsWith('image/') || file.size > 12 * 1024 * 1024) {
+        showToast('Choose an image up to 12 MB.', 'error');
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = (event) => {
         setScannedPhotoUrl(event.target?.result as string);
         setIsAgriVisionOpen(true);
       };
+      reader.onerror = () => showToast('Could not read the photo.', 'error');
       reader.readAsDataURL(file);
     }
   };
@@ -159,6 +171,7 @@ export const MarketplaceHome: React.FC = () => {
   const resetAllFilters = () => {
     setSelectedCategory('All');
     setActiveCity('All India');
+    setUserCoordinates(null);
     setCurrentLocation(t('home.all_india'));
     setFilterState((prev) => ({
       ...prev,
@@ -182,20 +195,8 @@ export const MarketplaceHome: React.FC = () => {
     if (filterState.urgentOnly && !p.isUrgent) return false;
     if (filterState.featuredOnly && !p.isFeatured) return false;
     if (filterState.negotiableOnly && !p.isNegotiable) return false;
-    if (filterState.verifiedOnly) {
-      const farmer = farmers.find((f) => f.id === p.farmerId);
-      if (!farmer?.verified && farmer?.verification_status !== 'verified') return false;
-    }
+    if (filterState.verifiedOnly && !p.sellerVerified) return false;
     if (p.distanceKm > filterState.maxDistanceKm) return false;
-
-    // Active City filter if selected and distance radius is restricted
-    if (isCitySelected && filterState.maxDistanceKm < 100) {
-      const cityNorm = activeCity.toLowerCase().trim();
-      const productLoc = `${p.city || ''} ${p.location || ''} ${p.district || ''} ${p.state || ''}`.toLowerCase();
-      if (!productLoc.includes(cityNorm) && p.distanceKm > filterState.maxDistanceKm) {
-        return false;
-      }
-    }
 
     return true;
   });
@@ -220,9 +221,9 @@ export const MarketplaceHome: React.FC = () => {
   });
 
   // Category subsets
-  const bestPrices = [...products].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 4);
-  const organicListings = products.filter((p) => p.isOrganic).slice(0, 4);
-  const freshToday = products.filter((p) => p.isAvailableToday).slice(0, 4);
+  const bestPrices = [...filteredProducts].sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 4);
+  const organicListings = filteredProducts.filter((p) => p.isOrganic).slice(0, 4);
+  const freshToday = filteredProducts.filter((p) => p.isAvailableToday).slice(0, 4);
 
   // Mobile Pull-to-Refresh Gesture
   const { pullDistance, isRefreshing } = usePullToRefresh({
@@ -288,6 +289,7 @@ export const MarketplaceHome: React.FC = () => {
             <button
               onClick={() => {
                 setActiveCity('All India');
+                setUserCoordinates(null);
                 setCurrentLocation(t('home.all_india'));
               }}
               className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-white bg-white dark:bg-emerald-900/60 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-700/60 shadow-2xs shrink-0 ml-2 transition active:scale-95"
@@ -345,6 +347,13 @@ export const MarketplaceHome: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <button
+        className="rounded-full border border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300"
+        onClick={() => isLoggedIn ? setIsPostRequirementOpen(true) : setIsLoginModalOpen(true)}
+      >
+        {t('requirement.broadcast_btn')}
+      </button>
 
       <SponsoredAdBanner placement="home_top" city={activeCity} category={selectedCategory} />
 
@@ -577,6 +586,7 @@ export const MarketplaceHome: React.FC = () => {
                 <button
                   onClick={() => {
                     setActiveCity('All India');
+                    setUserCoordinates(null);
                     setCurrentLocation(t('home.all_india'));
                   }}
                   className="text-[#89948C] hover:text-[#202923]"
@@ -736,14 +746,14 @@ export const MarketplaceHome: React.FC = () => {
                     {farmer.farmName}
                   </p>
                   <span className="text-[11px] text-[#66736B] dark:text-[#A6B3AA] block mt-0.5">
-                    📍 {farmer.distanceKm} km away
+                    📍 {Number.isFinite(farmer.distanceKm) ? farmer.distanceKm + ' km away' : farmer.city}
                   </span>
                 </div>
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-[#E5EBE6] dark:border-[#29352D] flex items-center justify-between text-xs">
                 <span className="font-bold text-[#D99A32]">
-                  ⭐ {farmer.rating} ({farmer.reviewsCount})
+                  {farmer.reviewsCount ? '⭐ ' + farmer.rating.toFixed(1) + ' (' + farmer.reviewsCount + ')' : 'No reviews yet'}
                 </span>
                 <span className="text-[11px] font-bold text-[#176B45] dark:text-[#5FB383]">
                   {farmer.responseRate}% Response
@@ -887,7 +897,7 @@ export const MarketplaceHome: React.FC = () => {
       {/* Visual Crop Filter Modal */}
       {isAgriVisionOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white dark:bg-[#1B201D] border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-5 space-y-4">
+          <div className="bg-white dark:bg-[#1B201D] border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
@@ -898,7 +908,7 @@ export const MarketplaceHome: React.FC = () => {
                     Visual Crop Filter
                   </h3>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Match your photo with a produce category
+                    Compare with loaded listing photos and confirm the category
                   </p>
                 </div>
               </div>
@@ -916,13 +926,22 @@ export const MarketplaceHome: React.FC = () => {
               <div className="relative rounded-2xl overflow-hidden aspect-video bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-inner">
                 <img
                   src={scannedPhotoUrl}
-                  alt="Scanned Crop"
+                  alt="Selected produce"
+                  onLoad={(event) => {
+                    const suggestion = suggestCategory(event.currentTarget, products);
+                    const match = categories.find((item) => item.cat === suggestion);
+                    if (match) setDetectedCategory((prev) => prev ?? match.cat);
+                  }}
+                  onError={() => {
+                    setIsAgriVisionOpen(false);
+                    showToast('This photo could not be opened.', 'error');
+                  }}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-3">
                   <div className="px-3 py-1 rounded-full bg-emerald-600/90 text-white text-xs font-bold flex items-center gap-1.5 shadow-md">
                     <Check className="w-3.5 h-3.5" />
-                    <span>Selected Category: {detectedCategory}</span>
+                    <span>{detectedCategory || 'Choose a category below'}</span>
                   </div>
                 </div>
               </div>
@@ -931,17 +950,10 @@ export const MarketplaceHome: React.FC = () => {
             {/* Category selection */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                Choose crop category to browse:
+                Confirm a match or choose the category
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {[
-                  { label: t('categories.vegetables'), cat: 'Vegetables' as ProductCategory, emoji: '🥬' },
-                  { label: 'Fruits', cat: 'Fruits' as ProductCategory, emoji: '🍎' },
-                  { label: t('categories.grains'), cat: 'Grains' as ProductCategory, emoji: '🌾' },
-                  { label: t('categories.dairy'), cat: 'Dairy' as ProductCategory, emoji: '🥛' },
-                  { label: 'Homemade', cat: 'Homemade' as ProductCategory, emoji: '🍯' },
-                  { label: 'Farm Equipment', cat: 'Farm Equipment' as ProductCategory, emoji: '🚜' },
-                ].map((item) => (
+                {categories.filter((item) => item.cat !== 'All').map((item) => (
                   <button
                     key={item.cat}
                     type="button"
@@ -962,10 +974,11 @@ export const MarketplaceHome: React.FC = () => {
             {/* Action button */}
             <button
               type="button"
-              onClick={() => handleConfirmAgriCategory(detectedCategory)}
+              disabled={!detectedCategory}
+              onClick={() => detectedCategory && handleConfirmAgriCategory(detectedCategory)}
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition flex items-center justify-center gap-2 shadow-sm"
             >
-              <span>View Listings for {detectedCategory}</span>
+              <span>{detectedCategory ? 'View listings for ' + detectedCategory : 'Select a category'}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

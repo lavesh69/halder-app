@@ -6,7 +6,8 @@ export class FavoriteService {
   static list(userId: string) {
     return Database.query<any>(
       `SELECT p.*, f.id as favorite_id, f.created_at as favorited_at,
-              u.name as farmer_name, fp.farm_name, c.name as category_name
+              u.name as farmer_name, fp.farm_name, c.name as category_name, fp.verification_status,
+              CASE WHEN p.show_phone_number = 1 THEN u.phone ELSE '' END AS farmer_phone
        FROM favorites f
        JOIN products p ON f.product_id = p.id
        JOIN farmer_profiles fp ON p.farmer_id = fp.id
