@@ -16,7 +16,7 @@ export class ReviewService {
     }
 
     let farmerId = data.farmerId;
-    let orderId = data.orderId || null;
+    const orderId = data.orderId || null;
 
     if (orderId) {
       const order = Database.get<any>('SELECT * FROM orders WHERE id = ?', [orderId]);
@@ -47,6 +47,26 @@ export class ReviewService {
       throw AppError.badRequest('Farmer ID or Order ID required to submit review.');
     }
 
+    const farmer = Database.get<any>('SELECT id, user_id FROM farmer_profiles WHERE id = ?', [farmerId]);
+    if (!farmer) {
+      throw AppError.notFound('Farmer profile not found.');
+    }
+
+    if (farmer.user_id === data.customerId) {
+      throw AppError.badRequest('You cannot review your own seller profile.', 'SELF_REVIEW_NOT_ALLOWED');
+    }
+
+    if (!orderId) {
+      const existingDirect = Database.get<any>(
+        'SELECT id FROM reviews WHERE customer_id = ? AND farmer_id = ? AND order_id IS NULL',
+        [data.customerId, farmerId]
+      );
+      if (existingDirect) {
+        throw AppError.conflict('You have already submitted a direct review for this seller.');
+      }
+    }
+
+    const reviewText = sanitizeText((data.review || '').trim());
     const reviewId = `rev-${uuidv4()}`;
     const now = new Date().toISOString();
 
@@ -56,11 +76,11 @@ export class ReviewService {
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
           reviewId,
-          orderId || `direct-deal-${uuidv4().slice(0, 8)}`,
+          orderId,
           data.customerId,
           farmerId,
           data.rating,
-          sanitizeText(data.review),
+          reviewText,
           now,
         ]
       );

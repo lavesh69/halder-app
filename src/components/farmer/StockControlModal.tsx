@@ -92,8 +92,12 @@ export const StockControlModal: React.FC<StockControlModalProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (currentQty < 0) {
-      showToast('Quantity cannot be negative', 'error');
+    if (!Number.isFinite(currentQty) || currentQty < 0) {
+      showToast('Please enter a valid non-negative stock quantity', 'error');
+      return;
+    }
+    if (!Number.isFinite(minOrderQty) || minOrderQty < 1) {
+      showToast('Minimum order quantity must be at least 1', 'error');
       return;
     }
 
@@ -106,21 +110,15 @@ export const StockControlModal: React.FC<StockControlModalProps> = ({
         reason: reason.trim() || undefined,
       });
 
-      showToast(`Stock updated: ${currentQty} ${product.unit} available!`, 'success');
+      if (!res?.product) {
+        throw new Error('Server did not confirm the stock update.');
+      }
+
+      showToast(`Stock updated: ${res.product.available_quantity ?? currentQty} ${product.unit} available.`, 'success');
       if (onStockUpdated) onStockUpdated(res.product);
       onClose();
-    } catch {
-      // Local fallback for offline mode
-      const updatedProd = {
-        ...product,
-        availableQuantity: currentQty,
-        min_order_quantity: minOrderQty,
-        stock_status: stockStatus,
-        isAvailable: currentQty > 0 && stockStatus !== 'out_of_stock',
-      };
-      showToast(`Stock updated: ${currentQty} ${product.unit} available!`, 'success');
-      if (onStockUpdated) onStockUpdated(updatedProd);
-      onClose();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update stock. Previous stock value was kept.', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -134,24 +132,16 @@ export const StockControlModal: React.FC<StockControlModalProps> = ({
         stockStatus: 'out_of_stock',
         reason: 'Marked sold out by farmer',
       });
+      if (!res?.product) {
+        throw new Error('Server did not confirm marking the listing out of stock.');
+      }
       setCurrentQty(0);
       setStockStatus('out_of_stock');
       showToast('Listing marked as Out of Stock', 'info');
       if (onStockUpdated) onStockUpdated(res.product);
       onClose();
-    } catch {
-      // Local fallback
-      setCurrentQty(0);
-      setStockStatus('out_of_stock');
-      const updatedProd = {
-        ...product,
-        availableQuantity: 0,
-        stock_status: 'out_of_stock',
-        isAvailable: false,
-      };
-      showToast('Listing marked as Out of Stock', 'info');
-      if (onStockUpdated) onStockUpdated(updatedProd);
-      onClose();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to mark listing as Out of Stock. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
     }

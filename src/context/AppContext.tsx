@@ -849,6 +849,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('halder-customer-profile-cache');
     localStorage.removeItem('halder-farmer-profile-cache');
     localStorage.removeItem('halder_saved_addresses');
+    try {
+      const sensitiveKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('halder-farmer-kyc-') || k.startsWith('halder_kyc_'))) {
+          sensitiveKeys.push(k);
+        }
+      }
+      sensitiveKeys.forEach((k) => localStorage.removeItem(k));
+    } catch {}
     setCurrentUser(null);
     setChatConversations([]);
     setUnreadChatCount(0);
@@ -878,21 +888,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [logout, showToast]);
 
   const toggleUserStatus = (userId: string) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === userId
-          ? { ...u, status: u.status === 'active' ? 'suspended' : 'active' }
-          : u
-      )
-    );
-    showToast('User status updated');
+    void ApiClient.toggleUserStatus(userId)
+      .then((res: any) => {
+        const newStatus = res?.status || res?.data?.status;
+        if (!newStatus) throw new Error('Server did not confirm status update.');
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, status: newStatus } : u))
+        );
+        showToast(`User status updated to ${newStatus.toUpperCase()}`, 'success');
+      })
+      .catch((err: any) => {
+        showToast(err?.message || 'Could not update user status on server.', 'error');
+      });
   };
 
   const changeUserRole = (userId: string, newRole: Role) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
-    );
-    showToast(`User role changed to ${newRole.toUpperCase()}`, 'success');
+    void ApiClient.changeUserRole(userId, newRole)
+      .then((res: any) => {
+        const updated = res?.data || res;
+        if (!updated?.id) throw new Error('Server did not confirm role change.');
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, role: updated.role || newRole } : u))
+        );
+        showToast(`User role changed to ${(updated.role || newRole).toUpperCase()}`, 'success');
+      })
+      .catch((err: any) => {
+        showToast(err?.message || 'Could not change user role on server.', 'error');
+      });
   };
 
   const toggleAdFlag = async (productId: string, key: 'isFeatured' | 'isUrgent') => {
@@ -912,49 +934,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleProductUrgent = (id: string) => toggleAdFlag(id, 'isUrgent');
 
   const deleteUser = (userId: string) => {
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
-    showToast('User account deleted from system', 'info');
+    void ApiClient.deleteAdminUser(userId)
+      .then(() => {
+        setUsers((prev) => prev.filter((u) => u.id !== userId));
+        showToast('User account deleted from database.', 'info');
+      })
+      .catch((err: any) => {
+        showToast(err?.message || 'Could not delete user account on server.', 'error');
+      });
   };
 
   const addUser = (userData: Omit<User, 'id' | 'created_at' | 'updated_at'>) => {
-    const rolePrefix = userData.role === 'farmer' ? 'FRM' : userData.role === 'admin' ? 'ADM' : 'CUS';
-    const halder_id = `HAL-${rolePrefix}-${Date.now().toString().slice(-8)}`;
-    const newUser: User = {
-      ...userData,
-      id: 'usr-' + Date.now().toString().slice(-6),
-      halder_id,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    setUsers((prev) => [newUser, ...prev]);
-    showToast(`User ${newUser.name} (${halder_id}) created successfully!`, 'success');
+    void ApiClient.createAdminUser({
+      name: userData.name,
+      email: userData.email,
+      phone: userData.phone,
+      role: userData.role,
+    })
+      .then((res: any) => {
+        const created = res?.data || res;
+        if (!created?.id) throw new Error('Server did not return the created user.');
+        setUsers((prev) => [created, ...prev]);
+        showToast(`User ${created.name} (${created.halder_id || created.id}) created.`, 'success');
+      })
+      .catch((err: any) => {
+        showToast(err?.message || 'Could not create user on server.', 'error');
+      });
   };
 
   const approveFarmerVerification = (farmerId: string) => {
-    setFarmers((prev) =>
-      prev.map((f) =>
-        f.id === farmerId
-          ? { ...f, verification_status: 'verified', verified: true }
-          : f
-      )
-    );
-    sendNotification(
-      'Farmer Verified! 🛡️',
-      'Your farm verification credentials have been approved by Admin.',
-      'farmer'
-    );
-    showToast('Farmer verification approved & verified badge granted!');
+    void ApiClient.verifyFarmer(farmerId, 'verified')
+      .then(() => {
+        setFarmers((prev) =>
+          prev.map((f) =>
+            f.id === farmerId
+              ? { ...f, verification_status: 'verified', verified: true }
+              : f
+          )
+        );
+        showToast('Farmer verification approved & verified badge granted.', 'success');
+      })
+      .catch((err: any) => {
+        showToast(err?.message || 'Could not approve farmer verification.', 'error');
+      });
   };
 
   const rejectFarmerVerification = (farmerId: string) => {
-    setFarmers((prev) =>
-      prev.map((f) =>
-        f.id === farmerId
-          ? { ...f, verification_status: 'rejected', verified: false }
-          : f
-      )
-    );
-    showToast('Farmer verification revoked.', 'info');
+    void ApiClient.verifyFarmer(farmerId, 'rejected')
+      .then(() => {
+        setFarmers((prev) =>
+          prev.map((f) =>
+            f.id === farmerId
+              ? { ...f, verification_status: 'rejected', verified: false }
+              : f
+          )
+        );
+        showToast('Farmer verification revoked.', 'info');
+      })
+      .catch((err: any) => {
+        showToast(err?.message || 'Could not revoke farmer verification.', 'error');
+      });
   };
 
   const addCategory = (cat: Omit<Category, 'id'>) => {

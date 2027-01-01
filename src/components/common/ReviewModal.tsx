@@ -16,7 +16,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
   orderId,
   onClose,
 }) => {
-  const { showToast } = useApp();
+  const { showToast, refreshProducts } = useApp();
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState('');
   const [hoverRating, setHoverRating] = useState<number | null>(null);
@@ -32,19 +32,22 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
         orderId: orderId || undefined,
         farmerId: farmerId || undefined,
         rating,
-        review: comment.trim() || 'Fresh produce, great farm-gate quality!',
+        review: comment.trim(),
       });
-      showToast(`⭐ Thank you! Your ${rating}-star harvest review for ${farmerName} has been published.`, 'success');
+      await refreshProducts();
+      showToast(`Thank you! Your ${rating}-star review for ${farmerName} has been published.`, 'success');
       onClose();
     } catch (err: any) {
       const msg = err?.message || '';
-      if (msg.includes('already reviewed') || msg.includes('Duplicate') || msg.includes('conflict')) {
-        showToast('You have already submitted a review for this order.', 'info');
+      if (msg.includes('already submitted') || msg.includes('already reviewed') || msg.includes('Duplicate') || msg.includes('conflict')) {
+        showToast(msg || 'You have already submitted a review.', 'info');
         onClose();
+      } else if (msg.includes('cannot review your own')) {
+        showToast('You cannot review your own seller profile.', 'error');
       } else if (msg.includes('Delivered') || msg.includes('delivered')) {
         showToast('Reviews can only be submitted after your harvest is delivered.', 'info');
       } else {
-        showToast(msg || 'Please sign in to submit a harvest review.', 'error');
+        showToast(msg || 'Please sign in to submit a review.', 'error');
       }
     } finally {
       setIsSubmitting(false);

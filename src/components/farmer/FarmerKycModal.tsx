@@ -19,27 +19,6 @@ interface FarmerKycModalProps {
   showToast: (msg: string, type?: 'success' | 'info' | 'error') => void;
 }
 
-const DOCUMENT_PRESETS = [
-  {
-    type: 'aadhaar',
-    name: 'Aadhaar Card (UIDAI)',
-    num: '5420-9182-4412',
-    url: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    type: 'land_record',
-    name: '7/12 Land Record',
-    num: 'MH-PUN-712-4091',
-    url: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=600&auto=format&fit=crop&q=80',
-  },
-  {
-    type: 'kisan_credit_card',
-    name: 'Kisan Credit Card (KCC)',
-    num: 'KCC-SBI-9840129',
-    url: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
-  },
-];
-
 export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
   isOpen,
   onClose,
@@ -48,8 +27,8 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
   showToast,
 }) => {
   const [docType, setDocType] = useState<string>('aadhaar');
-  const [docNumber, setDocNumber] = useState('5420-9182-4412');
-  const [docUrl, setDocUrl] = useState(DOCUMENT_PRESETS[0].url);
+  const [docNumber, setDocNumber] = useState('');
+  const [docUrl, setDocUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,13 +98,6 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
     }
   };
 
-  const handleApplyPreset = (preset: typeof DOCUMENT_PRESETS[0]) => {
-    setDocType(preset.type);
-    setDocNumber(preset.num);
-    setDocUrl(preset.url);
-    showToast(`Loaded ${preset.name} document sample`, 'info');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -136,7 +108,7 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
     }
 
     if (!docUrl.trim()) {
-      setError('Please provide or capture your document photo certificate');
+      setError('Please upload or capture your document photo certificate');
       return;
     }
 
@@ -148,17 +120,12 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
         documentUrl: docUrl.trim(),
       });
 
+      // Safely purge any legacy cached sensitive KYC entry
       try {
-        localStorage.setItem(`halder-farmer-kyc-${farmerId}`, JSON.stringify({
-          verificationStatus: 'pending',
-          documentType: docType,
-          documentNumber: docNumber.trim(),
-          documentUrl: docUrl.trim(),
-          submittedAt: new Date().toISOString(),
-        }));
+        localStorage.removeItem(`halder-farmer-kyc-${farmerId}`);
       } catch {}
 
-      showToast('📄 KYC Documents submitted for verification!', 'success');
+      showToast('KYC documents submitted for admin verification.', 'success');
       loadStatus();
       if (onSuccess) onSuccess();
     } catch (err: any) {
@@ -329,27 +296,6 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
                     <Camera className="w-4 h-4 text-emerald-600" />
                     <span>Upload from Phone Camera / Files</span>
                   </button>
-                </div>
-
-                {/* Preset Fast Picks */}
-                <div className="pt-2">
-                  <span className="text-[10px] text-zinc-400 block mb-1">Or choose a simulated official sample:</span>
-                  <div className="flex gap-1.5 flex-wrap">
-                    {DOCUMENT_PRESETS.map((preset, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleApplyPreset(preset)}
-                        className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition ${
-                          docUrl === preset.url
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200'
-                        }`}
-                      >
-                        {preset.name}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 {/* Document Preview Thumbnail */}

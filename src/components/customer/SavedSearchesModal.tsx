@@ -100,7 +100,7 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
       try {
         localStorage.setItem('halder-guest-alerts', JSON.stringify(updated));
       } catch {}
-      showToast('Smart Alert created! You will be notified when matching produce is posted.', 'success');
+      showToast('Saved locally on this device. Sign in to enable server notifications.', 'info');
       setQueryText('');
       setShowCreateForm(false);
       return;
@@ -115,71 +115,59 @@ export const SavedSearchesModal: React.FC<SavedSearchesModalProps> = ({
         notificationFrequency: 'instant',
       });
 
-      showToast('Smart Alert created! You will be notified when matching produce is posted.');
+      showToast('Crop alert saved! You will be notified when matching produce is posted.', 'success');
       setQueryText('');
       setShowCreateForm(false);
       await fetchSearches();
-    } catch {
-      // Local fallback on API error
-      const localAlert: SavedSearch = {
-        id: `local-alert-${Date.now()}`,
-        userId: 'guest',
-        searchName: queryText.trim() || `${categoryName} Alert`,
-        productQuery: queryText.trim() || undefined,
-        categoryName: categoryName !== 'All' ? categoryName : undefined,
-        notificationFrequency: 'instant',
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      const updated = [localAlert, ...savedSearches];
-      setSavedSearches(updated);
-      try {
-        localStorage.setItem('halder-guest-alerts', JSON.stringify(updated));
-      } catch {}
-      showToast('Smart Alert created! You will be notified when matching produce is posted.', 'success');
-      setQueryText('');
-      setShowCreateForm(false);
+    } catch (err: any) {
+      showToast(err?.message || 'Could not save crop alert on server. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleToggle = async (id: string, currentActive: boolean) => {
-    setSavedSearches((prev) => {
-      const updated = prev.map((s) => (s.id === id ? { ...s, isActive: !currentActive } : s));
-      try {
-        localStorage.setItem('halder-guest-alerts', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
     if (id.startsWith('local-alert-') || !ApiClient.hasToken()) {
-      showToast(!currentActive ? 'Alert enabled' : 'Alert paused');
+      setSavedSearches((prev) => {
+        const updated = prev.map((s) => (s.id === id ? { ...s, isActive: !currentActive } : s));
+        try {
+          localStorage.setItem('halder-guest-alerts', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+      showToast(!currentActive ? 'Local alert enabled' : 'Local alert paused', 'info');
       return;
     }
     try {
       await ApiClient.toggleSavedSearch(id);
-      showToast(!currentActive ? 'Alert enabled' : 'Alert paused');
-    } catch {
-      showToast(!currentActive ? 'Alert enabled' : 'Alert paused');
+      setSavedSearches((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, isActive: !currentActive } : s))
+      );
+      showToast(!currentActive ? 'Alert enabled' : 'Alert paused', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not update alert status. Please try again.', 'error');
     }
   };
 
   const handleDelete = async (id: string) => {
-    setSavedSearches((prev) => {
-      const updated = prev.filter((s) => s.id !== id);
-      try {
-        localStorage.setItem('halder-guest-alerts', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-    showToast('Alert removed');
     if (id.startsWith('local-alert-') || !ApiClient.hasToken()) {
+      setSavedSearches((prev) => {
+        const updated = prev.filter((s) => s.id !== id);
+        try {
+          localStorage.setItem('halder-guest-alerts', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+      showToast('Local alert removed', 'info');
       return;
     }
     try {
       await ApiClient.deleteSavedSearch(id);
-    } catch {}
+      setSavedSearches((prev) => prev.filter((s) => s.id !== id));
+      showToast('Alert removed', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not remove alert from server. Please try again.', 'error');
+    }
   };
 
   return (

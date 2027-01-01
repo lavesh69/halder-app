@@ -1,8 +1,10 @@
 ﻿import { Database } from '../db/database';
 import { AppError } from '../utils/errors';
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 import { sanitizeText } from '../utils/sanitize';
 import { logAuditEvent } from '../middleware/audit';
+import { IdentityService } from './identityService';
 
 const CATEGORY_CACHE_TTL_MS = 30000;
 let cachedActiveCategories: any[] | null = null;
@@ -108,6 +110,92 @@ export class AdminService {
 
     logAuditEvent(adminId, 'admin', `USER_${newStatus.toUpperCase()}`, 'users', userId, { previousStatus: user.status, newStatus });
     return { id: userId, status: newStatus };
+  }
+
+  static changeUserRole(userId: string, newRole: 'customer' | 'farmer' | 'admin', adminId: string) {
+    const user = Database.get<any>('SELECT id, role, name FROM users WHERE id = ?', [userId]);
+    if (!user) throw AppError.notFound('User not found');
+    if (user.id === adminId && newRole !== 'admin') {
+      throw AppError.forbidden('You cannot demote your own admin account.');
+    }
+
+    const now = new Date().toISOString();
+    Database.transaction(() => {
+      Database.run('UPDATE users SET role = ?, updated_at = ? WHERE id = ?', [newRole, now, userId]);
+      if (newRole === 'farmer') {
+        const fp = Database.get<any>('SELECT id FROM farmer_profiles WHERE user_id = ?', [userId]);
+        if (!fp) {
+          Database.run(
+            `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
+             VALUES (?, ?, ?, '', 'Dehradun, Uttarakhand', 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
+            [`farmer-${uuidv4()}`, userId, `${user.name}'s Farm`, now, now]
+          );
+        }
+      }
+    });
+
+    logAuditEvent(adminId, 'admin', 'USER_ROLE_CHANGED', 'users', userId, { previousRole: user.role, newRole });
+    return Database.get<any>('SELECT id, halder_id, name, email, phone, role, status, created_at FROM users WHERE id = ?', [userId]);
+  }
+
+  static deleteUser(userId: string, adminId: string) {
+    const user = Database.get<any>('SELECT id, role, email FROM users WHERE id = ?', [userId]);
+    if (!user) throw AppError.notFound('User not found');
+    if (user.id === adminId) throw AppError.forbidden('You cannot delete your own active admin account.');
+    if (user.role === 'admin') throw AppError.forbidden('Administrator accounts cannot be deleted from this panel.');
+
+    Database.run('DELETE FROM users WHERE id = ?', [userId]);
+    logAuditEvent(adminId, 'admin', 'USER_DELETED', 'users', userId, { email: user.email, role: user.role });
+    return { id: userId, deleted: true };
+  }
+
+  static async createUser(
+    data: { name: string; email: string; phone: string; role: 'customer' | 'farmer' | 'admin'; password?: string },
+    adminId: string
+  ) {
+    const cleanEmail = data.email.trim().toLowerCase();
+    const cleanPhone = data.phone.trim();
+    const existing = Database.get<any>('SELECT id FROM users WHERE LOWER(email) = ? OR phone = ?', [cleanEmail, cleanPhone]);
+    if (existing) {
+      throw AppError.conflict('A user with this email or phone already exists.');
+    }
+
+    const userId = `user-${uuidv4()}`;
+    const halderId = IdentityService.generateNextId(data.role);
+    const usernameBase = cleanEmail.split('@')[0].replace(/[^a-z0-9_.-]/g, '').slice(0, 20) || 'user';
+    let username = usernameBase;
+    let counter = 1;
+    while (Database.get<any>('SELECT id FROM users WHERE LOWER(username) = ?', [username])) {
+      username = `${usernameBase}_${counter++}`;
+    }
+
+    const tempPassword = data.password && data.password.length >= 6 ? data.password : `Halder@${uuidv4().slice(0, 8)}`;
+    const passwordHash = await bcrypt.hash(tempPassword, 10);
+    const now = new Date().toISOString();
+
+    Database.transaction(() => {
+      Database.run(
+        `INSERT INTO users (id, halder_id, username, name, email, phone, password_hash, role, profile_image, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 'active', ?, ?)`,
+        [userId, halderId, username, sanitizeText(data.name.trim()), cleanEmail, cleanPhone, passwordHash, data.role, now, now]
+      );
+
+      if (data.role === 'farmer') {
+        Database.run(
+          `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
+           VALUES (?, ?, ?, '', 'Dehradun, Uttarakhand', 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
+          [`farmer-${uuidv4()}`, userId, `${sanitizeText(data.name.trim())}'s Farm`, now, now]
+        );
+      } else if (data.role === 'customer') {
+        Database.run(
+          `INSERT INTO customer_profiles (id, user_id, bio, avatar, created_at, updated_at) VALUES (?, ?, '', '', ?, ?)`,
+          [`cust-prof-${uuidv4()}`, userId, now, now]
+        );
+      }
+    });
+
+    logAuditEvent(adminId, 'admin', 'USER_CREATED', 'users', userId, { role: data.role, email: cleanEmail });
+    return Database.get<any>('SELECT id, halder_id, name, email, phone, role, status, created_at FROM users WHERE id = ?', [userId]);
   }
 
   static verifyFarmer(farmerId: string, status: 'verified' | 'rejected', adminId: string) {

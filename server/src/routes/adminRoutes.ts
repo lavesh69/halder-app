@@ -15,6 +15,18 @@ const verifyFarmerSchema = z.object({
   status: z.enum(['verified', 'rejected']),
 });
 
+const changeUserRoleSchema = z.object({
+  role: z.enum(['customer', 'farmer', 'admin']),
+});
+
+const createUserSchema = z.object({
+  name: z.string().min(2).max(120),
+  email: z.string().email(),
+  phone: z.string().min(8).max(20),
+  role: z.enum(['customer', 'farmer', 'admin']),
+  password: z.string().min(6).max(128).optional(),
+});
+
 const categorySchema = z.object({
   name: z.string().min(2),
   emoji: z.string().optional(),
@@ -25,7 +37,10 @@ router.use(authenticateUser, requireAdmin);
 
 router.get('/overview', AdminController.getKPIs);
 router.get('/users', AdminController.listUsers);
+router.post('/users', validateBody(createUserSchema), AdminController.createUser);
 router.patch('/users/:id/toggle-status', AdminController.toggleUserStatus);
+router.patch('/users/:id/role', validateBody(changeUserRoleSchema), AdminController.changeUserRole);
+router.delete('/users/:id', AdminController.deleteUser);
 router.patch('/farmers/:id/verify', validateBody(verifyFarmerSchema), AdminController.verifyFarmer);
 router.get('/kyc/pending', AdminController.listPendingKYC);
 router.patch('/farmers/:id/kyc', AdminController.reviewKYC);

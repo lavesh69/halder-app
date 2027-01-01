@@ -287,6 +287,26 @@ export class ApiClient {
     });
   }
 
+  static changeUserRole(userId: string, role: 'customer' | 'farmer' | 'admin') {
+    return this.request(`/admin/users/${userId}/role`, {
+      method: 'PATCH',
+      body: { role },
+    });
+  }
+
+  static deleteAdminUser(userId: string) {
+    return this.request(`/admin/users/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static createAdminUser(data: { name: string; email: string; phone: string; role: 'customer' | 'farmer' | 'admin'; password?: string }) {
+    return this.request('/admin/users', {
+      method: 'POST',
+      body: data,
+    });
+  }
+
   static verifyFarmer(farmerId: string, status: 'verified' | 'rejected') {
     return this.request(`/admin/farmers/${farmerId}/verify`, {
       method: 'PATCH',

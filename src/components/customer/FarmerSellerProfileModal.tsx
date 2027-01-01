@@ -104,7 +104,7 @@ export const FarmerSellerProfileModal: React.FC = () => {
 
             <div className="border-x border-zinc-200 dark:border-zinc-700 min-w-0 px-1">
               <span className="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 block truncate">
-                {selectedFarmer.totalOrdersCompleted || 186}+
+                {selectedFarmer.totalOrdersCompleted ?? selectedFarmer.total_orders ?? 0}
               </span>
               <span className="text-[9px] sm:text-[10px] text-zinc-500 uppercase tracking-wider font-semibold block truncate">
                 Direct Deals
@@ -113,7 +113,7 @@ export const FarmerSellerProfileModal: React.FC = () => {
 
             <div className="min-w-0">
               <span className="text-sm sm:text-base font-black text-amber-600 dark:text-amber-400 block truncate">
-                {selectedFarmer.responseRate || 98}%
+                {selectedFarmer.responseRate ? `${selectedFarmer.responseRate}%` : '—'}
               </span>
               <span className="text-[9px] sm:text-[10px] text-zinc-500 uppercase tracking-wider font-semibold block truncate">
                 Response Rate

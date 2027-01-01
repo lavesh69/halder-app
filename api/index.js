@@ -90403,7 +90403,16 @@ var FarmerService = class _FarmerService {
               (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as rating,
               f.total_orders, f.total_listings_count, f.response_rate,
               f.joined_year, f.avatar, f.cover_image, f.verification_status,
-              u.name, u.phone
+              u.name,
+              CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM products p
+                  WHERE p.farmer_id = f.id
+                    AND p.status = 'active'
+                    AND COALESCE(p.show_phone_number, 1) = 1
+                ) THEN u.phone
+                ELSE ''
+              END as phone
        FROM farmer_profiles f
        JOIN users u ON f.user_id = u.id
        WHERE u.status = 'active'
@@ -91326,7 +91335,7 @@ var ReviewService = class {
       throw AppError.badRequest("Rating must be between 1 and 5 stars.");
     }
     let farmerId = data.farmerId;
-    let orderId = data.orderId || null;
+    const orderId = data.orderId || null;
     if (orderId) {
       const order = Database.get("SELECT * FROM orders WHERE id = ?", [orderId]);
       if (!order) {
@@ -91350,6 +91359,23 @@ var ReviewService = class {
     if (!farmerId) {
       throw AppError.badRequest("Farmer ID or Order ID required to submit review.");
     }
+    const farmer = Database.get("SELECT id, user_id FROM farmer_profiles WHERE id = ?", [farmerId]);
+    if (!farmer) {
+      throw AppError.notFound("Farmer profile not found.");
+    }
+    if (farmer.user_id === data.customerId) {
+      throw AppError.badRequest("You cannot review your own seller profile.", "SELF_REVIEW_NOT_ALLOWED");
+    }
+    if (!orderId) {
+      const existingDirect = Database.get(
+        "SELECT id FROM reviews WHERE customer_id = ? AND farmer_id = ? AND order_id IS NULL",
+        [data.customerId, farmerId]
+      );
+      if (existingDirect) {
+        throw AppError.conflict("You have already submitted a direct review for this seller.");
+      }
+    }
+    const reviewText = sanitizeText((data.review || "").trim());
     const reviewId = `rev-${v4_default()}`;
     const now = (/* @__PURE__ */ new Date()).toISOString();
     Database.transaction(() => {
@@ -91358,11 +91384,11 @@ var ReviewService = class {
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
           reviewId,
-          orderId || `direct-deal-${v4_default().slice(0, 8)}`,
+          orderId,
           data.customerId,
           farmerId,
           data.rating,
-          sanitizeText(data.review),
+          reviewText,
           now
         ]
       );
@@ -93768,6 +93794,78 @@ var AdminService = class {
     logAuditEvent(adminId, "admin", `USER_${newStatus.toUpperCase()}`, "users", userId, { previousStatus: user.status, newStatus });
     return { id: userId, status: newStatus };
   }
+  static changeUserRole(userId, newRole, adminId) {
+    const user = Database.get("SELECT id, role, name FROM users WHERE id = ?", [userId]);
+    if (!user) throw AppError.notFound("User not found");
+    if (user.id === adminId && newRole !== "admin") {
+      throw AppError.forbidden("You cannot demote your own admin account.");
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    Database.transaction(() => {
+      Database.run("UPDATE users SET role = ?, updated_at = ? WHERE id = ?", [newRole, now, userId]);
+      if (newRole === "farmer") {
+        const fp = Database.get("SELECT id FROM farmer_profiles WHERE user_id = ?", [userId]);
+        if (!fp) {
+          Database.run(
+            `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
+             VALUES (?, ?, ?, '', 'Dehradun, Uttarakhand', 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
+            [`farmer-${v4_default()}`, userId, `${user.name}'s Farm`, now, now]
+          );
+        }
+      }
+    });
+    logAuditEvent(adminId, "admin", "USER_ROLE_CHANGED", "users", userId, { previousRole: user.role, newRole });
+    return Database.get("SELECT id, halder_id, name, email, phone, role, status, created_at FROM users WHERE id = ?", [userId]);
+  }
+  static deleteUser(userId, adminId) {
+    const user = Database.get("SELECT id, role, email FROM users WHERE id = ?", [userId]);
+    if (!user) throw AppError.notFound("User not found");
+    if (user.id === adminId) throw AppError.forbidden("You cannot delete your own active admin account.");
+    if (user.role === "admin") throw AppError.forbidden("Administrator accounts cannot be deleted from this panel.");
+    Database.run("DELETE FROM users WHERE id = ?", [userId]);
+    logAuditEvent(adminId, "admin", "USER_DELETED", "users", userId, { email: user.email, role: user.role });
+    return { id: userId, deleted: true };
+  }
+  static async createUser(data, adminId) {
+    const cleanEmail = data.email.trim().toLowerCase();
+    const cleanPhone = data.phone.trim();
+    const existing = Database.get("SELECT id FROM users WHERE LOWER(email) = ? OR phone = ?", [cleanEmail, cleanPhone]);
+    if (existing) {
+      throw AppError.conflict("A user with this email or phone already exists.");
+    }
+    const userId = `user-${v4_default()}`;
+    const halderId = IdentityService.generateNextId(data.role);
+    const usernameBase = cleanEmail.split("@")[0].replace(/[^a-z0-9_.-]/g, "").slice(0, 20) || "user";
+    let username = usernameBase;
+    let counter = 1;
+    while (Database.get("SELECT id FROM users WHERE LOWER(username) = ?", [username])) {
+      username = `${usernameBase}_${counter++}`;
+    }
+    const tempPassword = data.password && data.password.length >= 6 ? data.password : `Halder@${v4_default().slice(0, 8)}`;
+    const passwordHash = await bcryptjs_default.hash(tempPassword, 10);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    Database.transaction(() => {
+      Database.run(
+        `INSERT INTO users (id, halder_id, username, name, email, phone, password_hash, role, profile_image, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 'active', ?, ?)`,
+        [userId, halderId, username, sanitizeText(data.name.trim()), cleanEmail, cleanPhone, passwordHash, data.role, now, now]
+      );
+      if (data.role === "farmer") {
+        Database.run(
+          `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
+           VALUES (?, ?, ?, '', 'Dehradun, Uttarakhand', 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
+          [`farmer-${v4_default()}`, userId, `${sanitizeText(data.name.trim())}'s Farm`, now, now]
+        );
+      } else if (data.role === "customer") {
+        Database.run(
+          `INSERT INTO customer_profiles (id, user_id, bio, avatar, created_at, updated_at) VALUES (?, ?, '', '', ?, ?)`,
+          [`cust-prof-${v4_default()}`, userId, now, now]
+        );
+      }
+    });
+    logAuditEvent(adminId, "admin", "USER_CREATED", "users", userId, { role: data.role, email: cleanEmail });
+    return Database.get("SELECT id, halder_id, name, email, phone, role, status, created_at FROM users WHERE id = ?", [userId]);
+  }
   static verifyFarmer(farmerId, status, adminId) {
     const farmer = Database.get("SELECT * FROM farmer_profiles WHERE id = ?", [farmerId]);
     if (!farmer) throw AppError.notFound("Farmer not found");
@@ -94109,6 +94207,39 @@ var AdminController = class {
       next(err);
     }
   }
+  static async changeUserRole(req, res, next) {
+    try {
+      const result = AdminService.changeUserRole(getParam(req, "id"), req.body.role, req.user.id);
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+  static async deleteUser(req, res, next) {
+    try {
+      const result = AdminService.deleteUser(getParam(req, "id"), req.user.id);
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+  static async createUser(req, res, next) {
+    try {
+      const user = await AdminService.createUser(req.body, req.user.id);
+      res.status(201).json({
+        success: true,
+        data: user
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
   static async verifyFarmer(req, res, next) {
     try {
       const { status } = req.body;
@@ -94337,6 +94468,16 @@ var router9 = (0, import_express9.Router)();
 var verifyFarmerSchema = external_exports.object({
   status: external_exports.enum(["verified", "rejected"])
 });
+var changeUserRoleSchema = external_exports.object({
+  role: external_exports.enum(["customer", "farmer", "admin"])
+});
+var createUserSchema = external_exports.object({
+  name: external_exports.string().min(2).max(120),
+  email: external_exports.string().email(),
+  phone: external_exports.string().min(8).max(20),
+  role: external_exports.enum(["customer", "farmer", "admin"]),
+  password: external_exports.string().min(6).max(128).optional()
+});
 var categorySchema = external_exports.object({
   name: external_exports.string().min(2),
   emoji: external_exports.string().optional(),
@@ -94345,7 +94486,10 @@ var categorySchema = external_exports.object({
 router9.use(authenticateUser, requireAdmin);
 router9.get("/overview", AdminController.getKPIs);
 router9.get("/users", AdminController.listUsers);
+router9.post("/users", validateBody(createUserSchema), AdminController.createUser);
 router9.patch("/users/:id/toggle-status", AdminController.toggleUserStatus);
+router9.patch("/users/:id/role", validateBody(changeUserRoleSchema), AdminController.changeUserRole);
+router9.delete("/users/:id", AdminController.deleteUser);
 router9.patch("/farmers/:id/verify", validateBody(verifyFarmerSchema), AdminController.verifyFarmer);
 router9.get("/kyc/pending", AdminController.listPendingKYC);
 router9.patch("/farmers/:id/kyc", AdminController.reviewKYC);
@@ -100106,7 +100250,7 @@ CREATE INDEX IF NOT EXISTS idx_chat_attachments_msg ON chat_attachments(message_
 -- 14. Reviews Table
 CREATE TABLE IF NOT EXISTS reviews (
   id TEXT PRIMARY KEY,
-  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+  order_id TEXT UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
   customer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   farmer_id TEXT NOT NULL REFERENCES farmer_profiles(id) ON DELETE CASCADE,
   rating REAL NOT NULL CHECK(rating >= 1.0 AND rating <= 5.0),
@@ -101188,6 +101332,41 @@ function runMigrations() {
     if (!productColumns.some((column) => column.name === flag)) {
       db.exec("ALTER TABLE products ADD COLUMN " + flag + " INTEGER NOT NULL DEFAULT 0");
     }
+  }
+  try {
+    const reviewCols = db.prepare("PRAGMA table_info(reviews)").all();
+    const orderIdCol = reviewCols.find((c5) => c5.name === "order_id");
+    if (orderIdCol && orderIdCol.notnull === 1) {
+      const foreignKeys = db.prepare("PRAGMA foreign_keys").get()?.foreign_keys;
+      db.exec("PRAGMA foreign_keys=OFF");
+      try {
+        db.exec("BEGIN IMMEDIATE");
+        db.exec(`
+          CREATE TABLE reviews_nullable_order (
+            id TEXT PRIMARY KEY,
+            order_id TEXT UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+            customer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            farmer_id TEXT NOT NULL REFERENCES farmer_profiles(id) ON DELETE CASCADE,
+            rating REAL NOT NULL CHECK(rating >= 1.0 AND rating <= 5.0),
+            review TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          );
+          INSERT INTO reviews_nullable_order (id, order_id, customer_id, farmer_id, rating, review, created_at)
+          SELECT id, order_id, customer_id, farmer_id, rating, review, created_at FROM reviews;
+          DROP TABLE reviews;
+          ALTER TABLE reviews_nullable_order RENAME TO reviews;
+        `);
+        db.exec("COMMIT");
+        console.log("[Migration] reviews table updated to allow direct farmer reviews (order_id nullable).");
+      } catch (err) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw err;
+      } finally {
+        if (foreignKeys) db.exec("PRAGMA foreign_keys=ON");
+      }
+    }
+  } catch (revErr) {
+    console.warn("[Migration] Notice on reviews nullable order_id migration:", revErr?.message || revErr);
   }
   console.log("[Migration] Database schema migrated successfully.");
 }

@@ -74,7 +74,16 @@ export class FarmerService {
               (SELECT AVG(r.rating) FROM reviews r WHERE r.farmer_id = f.id) as rating,
               f.total_orders, f.total_listings_count, f.response_rate,
               f.joined_year, f.avatar, f.cover_image, f.verification_status,
-              u.name, u.phone
+              u.name,
+              CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM products p
+                  WHERE p.farmer_id = f.id
+                    AND p.status = 'active'
+                    AND COALESCE(p.show_phone_number, 1) = 1
+                ) THEN u.phone
+                ELSE ''
+              END as phone
        FROM farmer_profiles f
        JOIN users u ON f.user_id = u.id
        WHERE u.status = 'active'

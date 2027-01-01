@@ -629,6 +629,43 @@ export function runMigrations() {
     }
   }
 
+  // Migration: Allow direct farmer reviews without fabricating order_id (preserve all existing rows)
+  try {
+    const reviewCols = db.prepare('PRAGMA table_info(reviews)').all() as Array<{ name: string; notnull: number }>;
+    const orderIdCol = reviewCols.find((c) => c.name === 'order_id');
+    if (orderIdCol && orderIdCol.notnull === 1) {
+      const foreignKeys = db.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
+      db.exec('PRAGMA foreign_keys=OFF');
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        db.exec(`
+          CREATE TABLE reviews_nullable_order (
+            id TEXT PRIMARY KEY,
+            order_id TEXT UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+            customer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            farmer_id TEXT NOT NULL REFERENCES farmer_profiles(id) ON DELETE CASCADE,
+            rating REAL NOT NULL CHECK(rating >= 1.0 AND rating <= 5.0),
+            review TEXT NOT NULL,
+            created_at TEXT NOT NULL
+          );
+          INSERT INTO reviews_nullable_order (id, order_id, customer_id, farmer_id, rating, review, created_at)
+          SELECT id, order_id, customer_id, farmer_id, rating, review, created_at FROM reviews;
+          DROP TABLE reviews;
+          ALTER TABLE reviews_nullable_order RENAME TO reviews;
+        `);
+        db.exec('COMMIT');
+        console.log('[Migration] reviews table updated to allow direct farmer reviews (order_id nullable).');
+      } catch (err) {
+        if (db.isTransaction) db.exec('ROLLBACK');
+        throw err;
+      } finally {
+        if (foreignKeys) db.exec('PRAGMA foreign_keys=ON');
+      }
+    }
+  } catch (revErr: any) {
+    console.warn('[Migration] Notice on reviews nullable order_id migration:', revErr?.message || revErr);
+  }
+
   console.log('[Migration] Database schema migrated successfully.');
 }
 

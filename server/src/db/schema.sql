@@ -303,7 +303,7 @@ CREATE INDEX IF NOT EXISTS idx_chat_attachments_msg ON chat_attachments(message_
 -- 14. Reviews Table
 CREATE TABLE IF NOT EXISTS reviews (
   id TEXT PRIMARY KEY,
-  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+  order_id TEXT UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
   customer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   farmer_id TEXT NOT NULL REFERENCES farmer_profiles(id) ON DELETE CASCADE,
   rating REAL NOT NULL CHECK(rating >= 1.0 AND rating <= 5.0),

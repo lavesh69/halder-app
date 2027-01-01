@@ -41,6 +41,42 @@ export class AdminController {
     }
   }
 
+  static async changeUserRole(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = AdminService.changeUserRole(getParam(req, 'id'), req.body.role, req.user!.id);
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async deleteUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = AdminService.deleteUser(getParam(req, 'id'), req.user!.id);
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async createUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      const user = await AdminService.createUser(req.body, req.user!.id);
+      res.status(201).json({
+        success: true,
+        data: user,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async verifyFarmer(req: Request, res: Response, next: NextFunction) {
     try {
       const { status } = req.body;

@@ -52,7 +52,8 @@ export const FarmerProfileView: React.FC = () => {
         setProfile(data);
         if (data.kyc) setKycData(data.kyc);
         try {
-          localStorage.setItem('halder-farmer-profile-cache', JSON.stringify(data));
+          const { kyc: _kyc, ...safeProfile } = data;
+          localStorage.setItem('halder-farmer-profile-cache', JSON.stringify(safeProfile));
         } catch {}
       }
     } catch {
@@ -64,18 +65,19 @@ export const FarmerProfileView: React.FC = () => {
   }, []);
 
   const loadKyc = useCallback(async () => {
+    // Purge any legacy cached sensitive KYC data from localStorage
+    try {
+      localStorage.removeItem(`halder-farmer-kyc-${farmerId}`);
+    } catch {}
     try {
       const res = await ApiClient.getFarmerKYC(farmerId);
       const kyc = res?.data || res;
       if (kyc && typeof kyc === 'object') {
         setKycData(kyc);
-        return;
       }
-    } catch {}
-    try {
-      const cached = localStorage.getItem(`halder-farmer-kyc-${farmerId}`);
-      if (cached) setKycData(JSON.parse(cached));
-    } catch {}
+    } catch {
+      // Never fall back to cached sensitive KYC document data
+    }
   }, [farmerId]);
 
   useEffect(() => {
