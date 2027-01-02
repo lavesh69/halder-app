@@ -98,8 +98,8 @@ export class ProductController {
               user.id,
               farmName,
               'Direct seller on HALDER Agricultural Classifieds',
-              req.body.location || 'Local Farm',
-              req.body.city || 'Dehradun',
+              req.body.location || '',
+              req.body.city || '',
               now,
               now,
             ]

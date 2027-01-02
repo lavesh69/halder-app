@@ -4,6 +4,9 @@ import bcrypt from 'bcryptjs';
 import { killSwitch } from '../config/killSwitch';
 
 export async function seedDatabase(forceTestSeed = false) {
+  if (forceTestSeed && process.env.NODE_ENV === 'production') {
+    throw new Error('Fixture seeding is disabled in production.');
+  }
   runMigrations();
 
   const now = new Date().toISOString();
@@ -45,13 +48,17 @@ export async function seedCoreSystem(now: string) {
   });
 
   // 2. Default System Admin Account (created once on initial setup; never overwrites existing password in production)
-  const existingAdmin = Database.get<any>("SELECT id FROM users WHERE role = 'admin' OR username = 'admin'");
+  const existingAdmin = Database.get<any>("SELECT id FROM users WHERE role = 'admin'");
   const initialAdminPass = process.env.ADMIN_INITIAL_PASSWORD || 'HalderAdmin@2026!';
   if (!existingAdmin) {
+    if (process.env.NODE_ENV === 'production' &&
+        (!process.env.ADMIN_INITIAL_PASSWORD || initialAdminPass === 'HalderAdmin@2026!' || initialAdminPass.trim().length < 16)) {
+      throw new Error('Set a unique ADMIN_INITIAL_PASSWORD (16+ characters) before first startup.');
+    }
     const adminPasswordHash = await bcrypt.hash(initialAdminPass, 10);
     Database.run(
-      `INSERT OR IGNORE INTO users (id, halder_id, username, name, email, phone, password_hash, role, profile_image, status, created_at, updated_at) VALUES
-       ('user-admin-1', 'HAL-ADM-90000001', 'admin', 'Vikram Patel', 'admin@halder.com', '+91 99999 00001', ?, 'admin', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&auto=format&fit=crop&q=80', 'active', ?, ?)`,
+      `INSERT INTO users (id, halder_id, username, name, email, phone, password_hash, role, profile_image, status, created_at, updated_at) VALUES
+       ('user-admin-1', 'HAL-ADM-90000001', 'admin', 'Haldhar Admin', 'admin@halder.com', 'unset:admin', ?, 'admin', '', 'active', ?, ?)`,
       [adminPasswordHash, now, now]
     );
   } else if (process.env.NODE_ENV === 'test') {

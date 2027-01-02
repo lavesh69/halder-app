@@ -87,7 +87,7 @@ export class FarmerService {
        FROM farmer_profiles f
        JOIN users u ON f.user_id = u.id
        WHERE u.status = 'active'
-       ORDER BY f.rating DESC`
+       ORDER BY rating DESC`
     );
     this.cachedFarmerList = result;
     this.farmerListExpiresAt = now + 15000;
@@ -390,8 +390,8 @@ export class FarmerService {
       const now = new Date().toISOString();
       Database.run(
         `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
-         VALUES (?, ?, ?, 'Fresh harvest straight from our family farm.', 'Dehradun, Uttarakhand', 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
-        [fProfId, farmerUserId, user.name ? `${user.name}'s Organic Farm` : 'Organic Farm', now, now]
+         VALUES (?, ?, ?, '', '', '', 'pending', 5.0, 0, ?, ?)`,
+        [fProfId, farmerUserId, user.name ? `${user.name}'s Farm` : 'Farm', now, now]
       );
       profile = Database.get<any>(
         'SELECT * FROM farmer_profiles WHERE user_id = ?',
@@ -416,7 +416,9 @@ export class FarmerService {
       latitude: profile.latitude,
       longitude: profile.longitude,
       verificationStatus: profile.verification_status,
-      rating: profile.rating,
+      rating: Database.get<{ average: number | null }>(
+        'SELECT AVG(rating) AS average FROM reviews WHERE farmer_id = ?', [profile.id]
+      )?.average ?? null,
       totalOrders: profile.total_orders,
       joinedYear: profile.joined_year,
       avatar: user.profile_image || profile.avatar || '',
@@ -483,7 +485,9 @@ export class FarmerService {
       location: profile.location,
       city: profile.city,
       verificationStatus: profile.verification_status,
-      rating: profile.rating,
+      rating: Database.get<{ average: number | null }>(
+        'SELECT AVG(rating) AS average FROM reviews WHERE farmer_id = ?', [profile.id]
+      )?.average ?? null,
       totalOrders: profile.total_orders,
       joinedYear: profile.joined_year,
       avatar: profile.avatar || profile.user_avatar || '',
@@ -521,8 +525,8 @@ export class FarmerService {
       const user = Database.get<any>('SELECT name FROM users WHERE id = ?', [farmerUserId]);
       Database.run(
         `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
-         VALUES (?, ?, ?, 'Fresh harvest straight from our family farm.', 'Dehradun, Uttarakhand', 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
-        [fProfId, farmerUserId, user?.name ? `${user.name}'s Organic Farm` : 'Organic Farm', now, now]
+         VALUES (?, ?, ?, '', '', '', 'pending', 5.0, 0, ?, ?)`,
+        [fProfId, farmerUserId, user?.name ? `${user.name}'s Farm` : 'Farm', now, now]
       );
       profile = Database.get<any>('SELECT id FROM farmer_profiles WHERE user_id = ?', [farmerUserId]);
     }
@@ -618,8 +622,8 @@ export class FarmerService {
         const user = Database.get<any>('SELECT name FROM users WHERE id = ?', [farmerUserId]);
         Database.run(
           `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, avatar, verification_status, rating, total_orders, created_at, updated_at)
-           VALUES (?, ?, ?, 'Fresh harvest straight from our family farm.', 'Dehradun, Uttarakhand', 'Dehradun', ?, 'pending', 5.0, 0, ?, ?)`,
-          [fProfId, farmerUserId, user?.name ? `${user.name}'s Organic Farm` : 'Organic Farm', processedAvatar, now, now]
+           VALUES (?, ?, ?, '', '', '', ?, 'pending', 5.0, 0, ?, ?)`,
+          [fProfId, farmerUserId, user?.name ? `${user.name}'s Farm` : 'Farm', processedAvatar, now, now]
         );
       } else {
         Database.run(

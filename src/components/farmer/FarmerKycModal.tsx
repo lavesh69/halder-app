@@ -53,7 +53,7 @@ export const FarmerKycModal: React.FC<FarmerKycModalProps> = ({
         setStatusData(kyc);
         if (kyc.documentType) setDocType(kyc.documentType);
         if (kyc.rawDocumentNumber) setDocNumber(kyc.rawDocumentNumber);
-        if (kyc.documentUrl) setDocUrl(kyc.documentUrl);
+        setDocUrl(''); // Resubmission requires a new file, never a stored document identifier.
       }
     } catch {
       // Ignore initial load error if new profile

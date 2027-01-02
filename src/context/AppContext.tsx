@@ -30,9 +30,9 @@ import {
   initialDisputes,
   initialFilterState,
   initialPlatformSettings,
-  isDummyOrTestAccount,
   mapBackendCategory,
   mapBackendProduct,
+  isDummyOrTestAccount,
   safeStorageSet,
   syncAdminCategoriesToState,
   syncPublicMetadataToState,
@@ -67,7 +67,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          const clean = parsed.filter((u: any) => !isDummyOrTestAccount(u));
+          const clean = parsed.filter((u: User) => !isDummyOrTestAccount(u));
           localStorage.setItem('halder-users-v2', JSON.stringify(clean));
           return clean;
         }
@@ -112,7 +112,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          const clean = parsed.filter((f: any) => !isDummyOrTestAccount(f));
+          const clean = parsed.filter((u: {id: string}) => !isDummyOrTestAccount(u));
           safeStorageSet('halder-farmers-v2', JSON.stringify(clean));
           return clean;
         }
@@ -631,7 +631,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 location: o.city || 'Dehradun',
                 city: o.city || 'Dehradun',
                 distanceKm: 2.1,
-                rating: 5.0,
+                rating: 0,
                 isAvailable: true,
               },
               quantity: it.quantity,
@@ -766,74 +766,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setIsLoggedIn = (logged: boolean) => {
     setIsLoggedInState(logged);
     localStorage.setItem('halder-loggedin', logged ? 'true' : 'false');
-  };
-
-  const login = (emailOrPhone: string, _targetRole?: Role): boolean => {
-    const existing = users.find(
-      (u) =>
-        u.email.toLowerCase() === emailOrPhone.toLowerCase() ||
-        (u.username && u.username.toLowerCase() === emailOrPhone.replace(/^@/, '').toLowerCase())
-    );
-    if (!existing) {
-      return false;
-    }
-    if (existing.status === 'suspended') {
-      showToast('Your account is currently suspended. Please contact admin.', 'error');
-      return false;
-    }
-    // Never elevate role or issue session without an existing verified auth token
-    if (!ApiClient.hasToken()) {
-      setIsLoginModalOpen(true);
-      return false;
-    }
-    setCurrentUser(existing);
-    localStorage.setItem('halder-current-user-v2', JSON.stringify(existing));
-    setRoleState(existing.role);
-    localStorage.setItem('halder-role', existing.role);
-    setIsLoggedIn(true);
-    localStorage.setItem('halder-loggedin', 'true');
-    setHasSeenOnboarding(true);
-    return true;
-  };
-
-  const signup = (name: string, email: string, phone: string, newRole: Role) => {
-    const newUser: User = {
-      id: `user-${Date.now()}`,
-      name,
-      email,
-      phone,
-      role: newRole,
-      profile_image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
-      status: 'active',
-      created_at: 'Just now',
-      updated_at: 'Just now',
-    };
-    setUsers((prev) => [newUser, ...prev]);
-    setCurrentUser(newUser);
-    setRoleState(newRole);
-    setIsLoggedIn(true);
-    setHasSeenOnboarding(true);
-    localStorage.setItem('halder-loggedin', 'true');
-    localStorage.setItem('halder-onboarded', 'true');
-    localStorage.setItem('halder-role', newRole);
-    localStorage.setItem('halder-current-user-v2', JSON.stringify(newUser));
-
-    ApiClient.register({ name, email, phone, role: newRole })
-      .then((res) => {
-        const u = res?.user || res?.data?.user;
-        const t = res?.token || res?.data?.token;
-        if (u && t) {
-          setAuthenticatedSession(u, t);
-        }
-      })
-      .catch((e) => console.warn('[HALDER Auth] Registration queued:', e.message));
-
-    if (newRole === 'farmer') {
-      setFarmerTab('dashboard');
-    } else {
-      setCustomerTab('home');
-    }
-    showToast(`Account created as ${newRole}!`);
   };
 
   const logout = useCallback(() => {
@@ -1801,66 +1733,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Local marketplace cache cleared & refreshed!', 'info');
   };
 
-  const clearAllDummyAccounts = async () => {
-    setUsers((prev) => prev.filter((u) => !isDummyOrTestAccount(u)));
-    setFarmers((prev) => prev.filter((f) => !isDummyOrTestAccount(f)));
-
-    try {
-      const uRaw = localStorage.getItem('halder-users-v2');
-      if (uRaw) {
-        const uParsed = JSON.parse(uRaw);
-        if (Array.isArray(uParsed)) {
-          localStorage.setItem('halder-users-v2', JSON.stringify(uParsed.filter((u: any) => !isDummyOrTestAccount(u))));
-        }
-      }
-      const fRaw = localStorage.getItem('halder-farmers-v2');
-      if (fRaw) {
-        const fParsed = JSON.parse(fRaw);
-        if (Array.isArray(fParsed)) {
-          safeStorageSet('halder-farmers-v2', JSON.stringify(fParsed.filter((f: any) => !isDummyOrTestAccount(f))));
-        }
-      }
-    } catch {}
-
-    try {
-      await ApiClient.purgeTestAccounts();
-    } catch (e: any) {
-      console.warn('[HALDER Sync] purgeTestAccounts server sync warning:', e.message);
-    }
-
-    try {
-      const [freshUsers, freshFarmers] = await Promise.all([
-        ApiClient.getAdminUsers().catch(() => null),
-        ApiClient.getFarmers().catch(() => null),
-      ]);
-      if (Array.isArray(freshUsers?.data)) {
-        setUsers(freshUsers.data.filter((u: any) => !isDummyOrTestAccount(u)));
-      } else if (Array.isArray(freshUsers)) {
-        setUsers(freshUsers.filter((u: any) => !isDummyOrTestAccount(u)));
-      }
-      if (Array.isArray(freshFarmers) && freshFarmers.length > 0) {
-        setFarmers(freshFarmers.filter((f: any) => !isDummyOrTestAccount(f)).map((f: any) => ({
-          id: f.id,
-          name: f.name,
-          farmName: f.farm_name,
-          location: f.location,
-          city: f.city,
-          distanceKm: 2.3,
-          rating: f.rating,
-          totalOrders: f.total_orders,
-          totalListingsCount: f.total_listings_count,
-          responseRate: f.response_rate,
-          joinedYear: f.joined_year,
-          avatar: f.avatar,
-          coverImage: f.cover_image,
-          verificationStatus: f.verification_status,
-          description: f.description,
-        })) as any);
-      }
-    } catch {}
-
-    showToast('All dummy and test accounts permanently cleared!', 'success');
-  };
 
   return (
     <AppContext.Provider
@@ -1887,8 +1759,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUser,
         updateCurrentUser,
         users,
-        login,
-        signup,
         logout,
         toggleUserStatus,
         changeUserRole,
@@ -2002,7 +1872,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bulkDeleteProducts,
         deleteProduct,
         resetDemoData,
-        clearAllDummyAccounts,
         platformSettings,
         updatePlatformSettings,
         disputes,

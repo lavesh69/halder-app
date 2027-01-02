@@ -1,4 +1,5 @@
-﻿import { app } from '../src/app';
+import { seedDatabase } from '../src/db/seed';
+import { app } from '../src/app';
 import { Database } from '../src/db/database';
 import { CryptoUtil } from '../src/utils/crypto';
 
@@ -39,6 +40,8 @@ async function request(endpoint: string, options: {
 }
 
 async function runSecurityMatrix() {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Run with NODE_ENV=test and an isolated DB_PATH');
+  await seedDatabase();
   console.log('\n=============================================================');
   console.log('🛡️  HALDER ZERO-TRUST IDOR & SECURITY MATRIX VERIFICATION');
   console.log('=============================================================\n');

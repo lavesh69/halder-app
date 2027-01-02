@@ -293,6 +293,7 @@ async function runFrontendUiTests() {
       { lat: 30.3165, lng: 78.0322 }
     );
     assert(mapped.distanceKm > 10 && mapped.distanceKm < 25, `Unexpected distanceKm=${mapped.distanceKm}`);
+    assert.strictEqual(isDummyOrTestAccount({ id: 'user-real', name: 'Test User', email: 'test@example.com' }), false);
     assert.strictEqual(isDummyOrTestAccount({ id: 'test-123', name: 'Test User', email: 'test@example.com' }), true);
     assert.strictEqual(isDummyOrTestAccount({ id: 'user-cust-1', name: 'Aman', email: 'aman@halder.com' }), false);
     assert.notStrictEqual(nextGeneratedId('prod'), nextGeneratedId('prod'));

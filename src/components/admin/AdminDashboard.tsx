@@ -75,7 +75,6 @@ export const AdminDashboard: React.FC = () => {
     deleteCategory,
     toggleCategoryActive,
     showToast,
-    clearAllDummyAccounts,
     platformSettings,
     updatePlatformSettings,
     currentUser,
@@ -947,14 +946,6 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={clearAllDummyAccounts}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold rounded-xl transition text-xs shadow-2xs"
-                title="Purge all test/dummy fixtures from database and local storage"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear Dummy Accounts</span>
-              </button>
 
               <button
                 onClick={exportUsersToCSV}
@@ -1414,14 +1405,6 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={clearAllDummyAccounts}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold rounded-xl transition text-xs shadow-2xs"
-                  title="Purge all test/dummy fixtures from database and local storage"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear Dummy Accounts</span>
-                </button>
                 <input
                   type="text"
                   placeholder="Filter farmer name, farm, city..."

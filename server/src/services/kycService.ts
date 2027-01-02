@@ -34,6 +34,9 @@ export class KycService {
       throw AppError.badRequest('Document proof image/URL is required');
     }
 
+    if (process.env.NODE_ENV !== 'test' && !/^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,.+$/s.test(data.documentUrl.trim())) {
+      throw AppError.badRequest('Upload a new document file to continue.');
+    }
     const cleanDocUrl = await StorageService.processImagePayload(data.documentUrl.trim(), 'kyc', baseUrl);
     const now = new Date().toISOString();
     const cleanDocNum = data.documentNumber.trim();

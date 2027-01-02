@@ -1,4 +1,5 @@
-﻿import http from 'http';
+import { seedDatabase } from '../src/db/seed';
+import http from 'http';
 import { app } from '../src/app';
 import { initChatSocket } from '../src/websocket/chatSocket';
 import { Database } from '../src/db/database';
@@ -156,6 +157,8 @@ function createWsClient(url: string, token?: string): Promise<WsClientInstance> 
 }
 
 async function runChatAndI18nTests() {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Run with NODE_ENV=test and an isolated DB_PATH');
+  await seedDatabase();
   console.log('\n=============================================================');
   console.log('🌾 HALDER REAL-TIME CHAT (WEBSOCKET) & 5-LANGUAGE I18N SUITE');
   console.log('=============================================================\n');

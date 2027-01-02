@@ -1,4 +1,5 @@
-﻿import { app } from '../src/app';
+import { seedDatabase } from '../src/db/seed';
+import { app } from '../src/app';
 import { Database } from '../src/db/database';
 
 const PORT = 5094;
@@ -38,6 +39,8 @@ async function request(endpoint: string, options: {
 }
 
 async function runProfileSystemTests() {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Run with NODE_ENV=test and an isolated DB_PATH');
+  await seedDatabase();
   console.log('\n======================================================');
   console.log('HALDER — Comprehensive Profile System & IDOR Test Suite');
   console.log('======================================================\n');
@@ -65,7 +68,7 @@ async function runProfileSystemTests() {
     const customerAData = {
       name: 'Test Customer A',
       email: `cust_a_${salt}@halder.test`,
-      phone: `987000${salt}`,
+      phone: `9870${salt}`,
       password: 'Password123!',
       role: 'customer' as const,
     };
@@ -73,7 +76,7 @@ async function runProfileSystemTests() {
     const customerBData = {
       name: 'Test Customer B',
       email: `cust_b_${salt}@halder.test`,
-      phone: `987111${salt}`,
+      phone: `9871${salt}`,
       password: 'Password123!',
       role: 'customer' as const,
     };
@@ -81,7 +84,7 @@ async function runProfileSystemTests() {
     const farmerAData = {
       name: 'Test Farmer A',
       email: `farm_a_${salt}@halder.test`,
-      phone: `987222${salt}`,
+      phone: `9872${salt}`,
       password: 'Password123!',
       role: 'farmer' as const,
       farmName: 'Organic Valley Test Farm',

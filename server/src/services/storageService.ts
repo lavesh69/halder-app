@@ -7,6 +7,7 @@ import { env } from '../config/env';
 import { Logger } from '../utils/logger';
 
 export class StorageService {
+  static readonly kycRoot = path.resolve(env.UPLOAD_DIR, '..', 'kyc_private');
   private static s3Client: S3Client | null = null;
 
   private static getS3Client(): S3Client {
@@ -54,6 +55,19 @@ export class StorageService {
     }
     if (!buffer || buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
       throw new Error('File must be non-empty and under 10 MB.');
+    }
+
+    if (folder === 'kyc') {
+      if (process.env.VERCEL) throw new Error('Private KYC storage requires a persistent backend.');
+      const suffix = new Map([
+        ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/webp', '.webp'],
+        ['image/gif', '.gif'], ['application/pdf', '.pdf'],
+      ]).get(normalizedMime);
+      if (!suffix) throw new Error('Unsupported document format.');
+      const key = uuidv4() + suffix;
+      await fs.promises.mkdir(this.kycRoot, { recursive: true, mode: 0o700 });
+      await fs.promises.writeFile(path.join(this.kycRoot, key), buffer, { flag: 'wx', mode: 0o600 });
+      return 'private-kyc:' + key;
     }
 
     // 1. Supabase Cloud Storage (Persistent public CDN for Vercel & Production)
@@ -126,6 +140,7 @@ export class StorageService {
 
       return `${baseUrl}/uploads/${folder}/${path.basename(filename)}`;
     } catch {
+      if (env.NODE_ENV === 'production') throw new Error('Upload storage unavailable. Retry later.');
       return `data:${mimeType};base64,${buffer.toString('base64')}`;
     }
   }
@@ -186,6 +201,7 @@ export class StorageService {
     mimeType: string,
     folder: string = 'produce'
   ): Promise<{ uploadUrl: string; fileUrl: string; key: string }> {
+    if (!['avatars', 'produce'].includes(folder)) throw new Error('Unsupported public upload folder.');
     const ext = path.extname(filename) || '.jpg';
     const key = `${folder}/${uuidv4()}${ext}`;
 

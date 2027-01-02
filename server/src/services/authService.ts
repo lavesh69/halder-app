@@ -1,10 +1,16 @@
-﻿import { Database } from '../db/database';
+﻿import { Database, missingPhone } from '../db/database';
 import { CryptoUtil } from '../utils/crypto';
 import { AppError } from '../utils/errors';
 import { v4 as uuidv4 } from 'uuid';
 import { sanitizeText } from '../utils/sanitize';
 import { IdentityService } from './identityService';
 import { logAuditEvent } from '../middleware/audit';
+
+function withReviewRating(profile: any) {
+  if (!profile) return null;
+  const { review_average, ...fields } = profile;
+  return { ...fields, rating: review_average ?? null };
+}
 
 export class AuthService {
   static async register(data: {
@@ -23,7 +29,11 @@ export class AuthService {
 
     const cleanEmail = data.email.toLowerCase().trim();
     const digits = (data.phone || '').replace(/\D/g, '');
-    let cleanPhone = digits.length >= 10 ? digits.slice(-10) : (data.phone?.trim() || `98${Math.floor(10000000 + Math.random() * 90000000)}`);
+    const userId = `user-${uuidv4()}`;
+    if (data.phone?.trim() && !/^(?:91)?[0-9]{10}$/.test(digits)) {
+      throw AppError.badRequest('Enter a 10-digit phone number.', 'INVALID_PHONE');
+    }
+    const cleanPhone = digits ? digits.slice(-10) : missingPhone(userId);
 
     // Unique Username Validation & Derivation
     let cleanUsername = (data.username || '').toLowerCase().trim().replace(/^@/, '');
@@ -60,18 +70,9 @@ export class AuthService {
       [cleanPhone, phonePlus91 || cleanPhone, phoneSpaced || cleanPhone]
     );
     if (existingPhone) {
-      if (!data.phone || data.phone.trim() === '') {
-        let attempts = 0;
-        while (attempts < 10 && Database.get('SELECT id FROM users WHERE phone = ?', [cleanPhone])) {
-          cleanPhone = `98${Math.floor(10000000 + Math.random() * 90000000)}`;
-          attempts++;
-        }
-      } else {
-        throw AppError.conflict('An account with this phone number already exists.', 'PHONE_ALREADY_EXISTS');
-      }
+      throw AppError.conflict('An account with this phone number already exists.', 'PHONE_ALREADY_EXISTS');
     }
 
-    const userId = `user-${uuidv4()}`;
     const halderId = IdentityService.generateNextId(data.role);
     const passwordHash = data.password
       ? await CryptoUtil.hashPassword(data.password)
@@ -93,7 +94,7 @@ export class AuthService {
           cleanPhone,
           passwordHash,
           data.role,
-          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+          '',
           now,
           now,
         ]
@@ -107,10 +108,10 @@ export class AuthService {
           [
             farmerProfileId,
             userId,
-            sanitizeText(data.farmName || `${data.name}'s Organic Farm`),
-            'Fresh harvest straight from our family farm.',
-            sanitizeText(data.location || 'Dehradun, Uttarakhand'),
-            'Dehradun',
+            sanitizeText(data.farmName || `${data.name}'s Farm`),
+            '',
+            sanitizeText(data.location || ''),
+            '',
             now,
             now,
           ]
@@ -127,7 +128,7 @@ export class AuthService {
         const profId = `cust-prof-${uuidv4()}`;
         Database.run(
           `INSERT INTO customer_profiles (id, user_id, bio, avatar, created_at, updated_at)
-           VALUES (?, ?, 'Organic Produce Enthusiast', '', ?, ?)`,
+           VALUES (?, ?, '', '', ?, ?)`,
           [profId, userId, now, now]
         );
       }
@@ -145,10 +146,10 @@ export class AuthService {
     );
 
     const farmerProfile = farmerProfileId
-      ? Database.get<any>('SELECT * FROM farmer_profiles WHERE id = ?', [farmerProfileId])
+      ? Database.get<any>('SELECT (SELECT AVG(rating) FROM reviews WHERE farmer_id = f.id) AS review_average, f.* FROM farmer_profiles f WHERE id = ?', [farmerProfileId])
       : null;
 
-    return { user, farmerProfile, token };
+    return { user, farmerProfile: withReviewRating(farmerProfile), token };
   }
 
   static async login(usernameOrEmail: string, password?: string, _requestedRole?: 'customer' | 'farmer' | 'admin') {
@@ -195,9 +196,12 @@ export class AuthService {
       throw AppError.unauthorized('Please sign in with Google or reset your password to set one.', 'INVALID_CREDENTIALS');
     }
 
+    if (process.env.NODE_ENV === 'production' && user.role === 'admin' && password === 'HalderAdmin@2026!') {
+      throw AppError.forbidden('Rotate the legacy administrator password before login.', 'ADMIN_RESET_REQUIRED');
+    }
     const isMatch = await CryptoUtil.comparePassword(password, user.password_hash);
     if (!isMatch) {
-      throw AppError.unauthorized('Invalid password entered. Please check your credentials.', 'INVALID_CREDENTIALS');
+      throw AppError.unauthorized('Invalid username, email, phone number, or password.', 'INVALID_CREDENTIALS');
     }
 
     const token = CryptoUtil.generateToken({
@@ -211,12 +215,12 @@ export class AuthService {
     let farmerProfile = null;
     if (user.role === 'farmer') {
       farmerProfile = Database.get<any>(
-        'SELECT * FROM farmer_profiles WHERE user_id = ?',
+        'SELECT (SELECT AVG(rating) FROM reviews WHERE farmer_id = f.id) AS review_average, f.* FROM farmer_profiles f WHERE user_id = ?',
         [user.id]
       );
     }
 
-    return { user: safeUser, farmerProfile, token };
+    return { user: safeUser, farmerProfile: withReviewRating(farmerProfile), token };
   }
 
   static async getMe(userId: string) {
@@ -229,13 +233,13 @@ export class AuthService {
 
     let farmerProfile = null;
     if (user.role === 'farmer') {
-      farmerProfile = Database.get<any>('SELECT * FROM farmer_profiles WHERE user_id = ?', [user.id]);
+      farmerProfile = Database.get<any>('SELECT (SELECT AVG(rating) FROM reviews WHERE farmer_id = f.id) AS review_average, f.* FROM farmer_profiles f WHERE user_id = ?', [user.id]);
     }
 
     user.farmerProfileId = farmerProfile?.id ?? Database.get<{ id: string }>(
       'SELECT id FROM farmer_profiles WHERE user_id = ?', [user.id]
     )?.id;
-    return { user, farmerProfile };
+    return { user, farmerProfile: withReviewRating(farmerProfile) };
   }
 
   static async changePassword(userId: string, currentPass: string, newPass: string) {

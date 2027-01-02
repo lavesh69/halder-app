@@ -1,4 +1,5 @@
 import React from 'react';
+import { ApiClient, getApiBaseUrl } from '../../api/client';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 
 interface AdminKycViewerModalProps {
@@ -14,10 +15,36 @@ export const AdminKycViewerModal: React.FC<AdminKycViewerModalProps> = ({
   onRejectClick,
   onApproveKyc,
 }) => {
+  const source = inspectingKycDoc?.kyc_document_url || inspectingKycDoc?.documentUrl || '';
+  const farmerId = inspectingKycDoc?.id;
+  const [preview, setPreview] = React.useState({ source: '', url: '', failed: false });
+  React.useEffect(() => {
+    if (!source.startsWith('private-kyc:') || !farmerId) return;
+    const abort = new AbortController();
+    let url = '';
+    fetch(getApiBaseUrl() + '/admin/kyc-document/' + encodeURIComponent(farmerId), {
+      headers: { Authorization: 'Bearer ' + ApiClient.getToken() },
+      signal: abort.signal,
+      cache: 'no-store',
+    }).then(response => {
+      if (!response.ok) throw new Error('Document unavailable');
+      return response.blob();
+    }).then(blob => {
+      if (abort.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setPreview({ source, url, failed: false });
+    }).catch(() => {
+      if (!abort.signal.aborted) setPreview({ source, url: '', failed: true });
+    });
+    return () => {
+      abort.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [source, farmerId]);
   if (!inspectingKycDoc) return null;
 
   const farmerPhone = inspectingKycDoc.farmer_phone || inspectingKycDoc.phone || '';
-  const docUrl = inspectingKycDoc.kyc_document_url || inspectingKycDoc.documentUrl || '';
+  const docUrl = source === preview.source ? preview.url : '';
   const docNumber = inspectingKycDoc.kyc_document_number || inspectingKycDoc.documentNumber || 'Not provided';
   const docType = inspectingKycDoc.kyc_document_type || inspectingKycDoc.documentType || 'KYC Document';
 
@@ -62,7 +89,7 @@ export const AdminKycViewerModal: React.FC<AdminKycViewerModalProps> = ({
 
             {docUrl ? (
               <div className="rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-black/30">
-                {docUrl.toLowerCase().endsWith('.pdf') ? (
+                {source.toLowerCase().endsWith('.pdf') ? (
                   <a
                     href={docUrl}
                     target="_blank"
@@ -81,7 +108,7 @@ export const AdminKycViewerModal: React.FC<AdminKycViewerModalProps> = ({
               </div>
             ) : (
               <div className="p-6 text-center rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-zinc-500">
-                No document image uploaded by this farmer.
+                {!source.startsWith('private-kyc:') ? 'Request a new private document upload.' : preview.source === source && preview.failed ? 'Document unavailable. Reopen to retry.' : 'Loading document…'}
               </div>
             )}
 
@@ -120,6 +147,7 @@ export const AdminKycViewerModal: React.FC<AdminKycViewerModalProps> = ({
               Reject Documents
             </button>
             <button
+              disabled={!docUrl}
               onClick={() => onApproveKyc(inspectingKycDoc.id)}
               className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md transition flex items-center gap-1.5"
             >

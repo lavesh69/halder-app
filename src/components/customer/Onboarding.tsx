@@ -92,13 +92,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
           return;
         }
         const digits = realPhone.replace(/\D/g, '');
-        if (realPhone.trim() && digits.length < 10) {
+        if (realPhone.trim() && !/^(?:91)?[0-9]{10}$/.test(digits)) {
           showToast('Please enter a valid 10-digit mobile number or leave it blank', 'error');
           setIsSubmittingAuth(false);
           return;
         }
-        if (!realPassword.trim() || realPassword.trim().length < 6) {
-          showToast('Password must be at least 6 characters long', 'error');
+        if (!realPassword.trim() || realPassword.trim().length < 8) {
+          showToast('Password must be at least 8 characters long', 'error');
           setIsSubmittingAuth(false);
           return;
         }
@@ -305,7 +305,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
                         required
                         value={realName}
                         onChange={(e) => setRealName(e.target.value)}
-                        placeholder="e.g. Lavesh Dobriyal"
+                        placeholder="Your full name"
                         className="w-full pl-9 pr-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                       />
                     </div>
@@ -387,10 +387,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({ initialShowLogin = false
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={isRegisterMode ? 8 : 6}
                     value={realPassword}
                     onChange={(e) => setRealPassword(e.target.value)}
-                    placeholder={isRegisterMode ? 'Minimum 6 characters' : 'Enter password'}
+                    placeholder={isRegisterMode ? 'Minimum 8 characters' : 'Enter password'}
                     className="w-full pl-9 pr-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                   />
                 </div>

@@ -47,7 +47,7 @@ const envSchema = z.object({
   AWS_S3_ENDPOINT: z.string().optional(), // For Cloudflare R2 or MinIO
 
   // Public Server & Webhook URL (For Production Domain)
-  PUBLIC_SERVER_URL: z.string().default('http://localhost:5000'),
+  PUBLIC_SERVER_URL: z.string().default(process.env.RENDER_EXTERNAL_URL || 'http://localhost:5000'),
 
   // Real SMS Gateway (Fast2SMS / Twilio / MSG91)
   SMS_PROVIDER: z.enum(['console', 'fast2sms', 'twilio', 'msg91']).default('console'),
@@ -69,11 +69,6 @@ export const env = parsed.data;
 export const IS_DEFAULT_JWT_SECRET =
   env.JWT_SECRET === 'halder_super_secure_jwt_secret_production_2026_mandi';
 
-if (env.NODE_ENV === 'production' && IS_DEFAULT_JWT_SECRET) {
-  console.error(
-    '[CRITICAL SECURITY] Using default fallback JWT_SECRET in production. Set a strong random JWT_SECRET env var immediately!'
-  );
-  if (process.env.REQUIRE_STRICT_ENV === 'true') {
-    throw new Error('Refusing to start in strict production mode with default JWT_SECRET.');
-  }
+if (env.NODE_ENV === 'production' && (IS_DEFAULT_JWT_SECRET || env.JWT_SECRET.trim().length < 32)) {
+  throw new Error('Set a random JWT_SECRET of at least 32 characters in production.');
 }

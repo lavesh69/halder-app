@@ -16,6 +16,12 @@ services:
         value: 10000
       - key: DB_PATH
         value: /opt/render/project/src/server/data/halder.db
+      - key: UPLOAD_DIR
+        value: /opt/render/project/src/server/data/uploads
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       - key: CORS_ORIGIN
         value: https://halder-app.vercel.app,https://halder.in
       - key: JWT_SECRET

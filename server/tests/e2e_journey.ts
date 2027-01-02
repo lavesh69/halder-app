@@ -13,7 +13,7 @@ async function runE2E() {
   console.log('==================================================\n');
 
   // Initialize DB & start ephemeral server for standalone test execution
-  seedDatabase();
+  await seedDatabase();
   await new Promise<void>((resolve) => {
     server = app.listen(PORT, () => {
       resolve();

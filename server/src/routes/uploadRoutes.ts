@@ -46,6 +46,9 @@ router.get('/presigned-url', authenticateUser, async (req, res, next) => {
       throw AppError.badRequest('filename and mimeType are required query parameters.');
     }
 
+    if (folder && folder !== 'avatars' && folder !== 'produce') {
+      throw AppError.badRequest('Only produce and avatar uploads may use public storage.');
+    }
     const presigned = await StorageService.generatePresignedUploadUrl(
       String(filename),
       String(mimeType),

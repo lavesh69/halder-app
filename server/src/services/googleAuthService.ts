@@ -1,4 +1,4 @@
-﻿import { Database } from '../db/database';
+﻿import { Database, missingPhone } from '../db/database';
 import { CryptoUtil } from '../utils/crypto';
 import { AppError } from '../utils/errors';
 import { v4 as uuidv4 } from 'uuid';
@@ -46,11 +46,14 @@ export class GoogleAuthService {
         sub,
         email: email.toLowerCase().trim(),
         name,
-        picture: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+        picture: '',
         email_verified: true,
       };
     }
 
+    if (process.env.NODE_ENV === 'production' && !process.env.GOOGLE_CLIENT_ID?.trim()) {
+      throw AppError.forbidden('Google sign-in is unavailable. Use email and password.', 'GOOGLE_NOT_CONFIGURED');
+    }
     try {
       // Call Google's official tokeninfo verification endpoint
       const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
@@ -193,7 +196,7 @@ export class GoogleAuthService {
     const userId = `user-${uuidv4()}`;
     const halderId = IdentityService.generateNextId(targetRole);
     const identityId = `ident-${uuidv4()}`;
-    const generatedPhone = `+91 ${Math.floor(6000000000 + Math.random() * 3000000000)}`;
+    const generatedPhone = missingPhone(userId);
 
     // Generate unique username from Google account email
     const baseUsername = googleUser.email.split('@')[0].replace(/[^a-z0-9_.-]/gi, '').toLowerCase().slice(0, 20) || 'user';
@@ -216,7 +219,7 @@ export class GoogleAuthService {
             googleUser.email,
             generatedPhone,
             targetRole,
-            googleUser.picture || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
+            googleUser.picture || '',
             now,
             now,
           ]
@@ -232,13 +235,13 @@ export class GoogleAuthService {
           const farmerProfileId = `farmer-${uuidv4()}`;
           Database.run(
             `INSERT INTO farmer_profiles (id, user_id, farm_name, description, location, city, verification_status, rating, total_orders, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, 'Dehradun', 'pending', 5.0, 0, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, '', 'pending', 5.0, 0, ?, ?)`,
             [
               farmerProfileId,
               userId,
               `${googleUser.name}'s Farm`,
-              'Fresh farm produce direct from local harvest.',
-              'Dehradun, Uttarakhand',
+              '',
+              '',
               now,
               now,
             ]

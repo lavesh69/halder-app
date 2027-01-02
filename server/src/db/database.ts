@@ -62,6 +62,22 @@ function toSqliteParams(params: DbParam[]): SQLInputValue[] {
   });
 }
 
+// Legacy users.phone is UNIQUE NOT NULL. Missing contacts use a non-dialable
+// per-account key on disk, never a randomly assigned person's number.
+export function missingPhone(userId: string) {
+  return 'unset:' + userId;
+}
+
+function normalizeContact(row: Record<string, unknown> | undefined) {
+  if (!row) return row;
+  for (const key of Object.keys(row)) {
+    if ((key === 'phone' || key.endsWith('_phone')) && typeof row[key] === 'string' && row[key].startsWith('unset:')) {
+      row[key] = '';
+    }
+  }
+  return row;
+}
+
 export class Database {
   static getDB(): DatabaseSync {
     return getDatabase();
@@ -70,13 +86,13 @@ export class Database {
   static query<T = any>(sql: string, params: DbParam[] = []): T[] {
     const db = getDatabase();
     const stmt = db.prepare(sql);
-    return stmt.all(...toSqliteParams(params)) as T[];
+    return stmt.all(...toSqliteParams(params)).map(normalizeContact) as T[];
   }
 
   static get<T = any>(sql: string, params: DbParam[] = []): T | undefined {
     const db = getDatabase();
     const stmt = db.prepare(sql);
-    return stmt.get(...toSqliteParams(params)) as T | undefined;
+    return normalizeContact(stmt.get(...toSqliteParams(params))) as T | undefined;
   }
 
   static run(

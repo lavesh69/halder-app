@@ -14,7 +14,7 @@ const registerSchema = z.object({
   name: z.string().min(2).max(100),
   email: z.string().email().max(120),
   phone: z.string().min(6).max(30).optional().or(z.literal('')),
-  password: z.string().min(6).max(128).optional(),
+  password: z.string().min(8).max(128).refine(value => value.trim().length >= 8),
   role: z.enum(['customer', 'farmer']),
   farmName: z.string().max(120).optional(),
   location: z.string().max(200).optional(),

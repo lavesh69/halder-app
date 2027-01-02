@@ -76,8 +76,6 @@ export interface AppContextType {
   currentUser: User | null;
   updateCurrentUser: (updates: Partial<User>) => void;
   users: User[];
-  login: (emailOrPhone: string, role?: Role) => boolean;
-  signup: (name: string, email: string, phone: string, role: Role) => void;
   logout: () => void;
   toggleUserStatus: (userId: string) => void;
   changeUserRole: (userId: string, newRole: Role) => void;
@@ -219,7 +217,6 @@ export interface AppContextType {
   bulkDeleteProducts: (productIds: string[]) => void;
   deleteProduct: (productId: string) => void;
   resetDemoData: () => void;
-  clearAllDummyAccounts: () => Promise<void>;
 
   platformSettings: PlatformSettings;
   updatePlatformSettings: (newSettings: Partial<PlatformSettings>) => void;
@@ -263,43 +260,9 @@ export const useApp = () => {
   return context;
 };
 
-export const isDummyOrTestAccount = (u: any): boolean => {
-  if (!u) return false;
-  const name = String(u.name || '').toLowerCase();
-  const email = String(u.email || '').toLowerCase();
-  const phone = String(u.phone || '').toLowerCase();
-  const id = String(u.id || '').toLowerCase();
-  const farmName = String(u.farmName || u.farm_name || '').toLowerCase();
-
-  if (['user-admin-1', 'user-cust-1', 'user-farm-1', 'user-farm-2', 'user-farm-3', 'user-del-1'].includes(id)) {
-    return false;
-  }
-  if (['farmer-1', 'farmer-2', 'farmer-3'].includes(id)) {
-    return false;
-  }
-  if (email.includes('laveshdob') || phone.includes('7579406954') || name === 'lavesh') {
-    return false;
-  }
-
-  return (
-    name.includes('test') ||
-    email.includes('test') ||
-    id.includes('test') ||
-    email.includes('1795') ||
-    email.includes('buyer_test') ||
-    name.includes('ramesh negi') ||
-    name.includes('rohit verma') ||
-    name.includes('storage test') ||
-    name.includes('live kisan') ||
-    farmName.includes('storage test') ||
-    farmName.includes('live kisan') ||
-    name.includes('suresh chandra') ||
-    name.includes('kishore singh') ||
-    name.includes('vikas rawat') ||
-    name.includes('balwant singh negi') ||
-    name === 'ramesh singh'
-  );
-};
+// Only explicit fixture IDs are hidden. Names and email addresses are not evidence.
+export const isDummyOrTestAccount = (account: { id?: string; name?: string; email?: string } | null) =>
+  /^test-/.test(account?.id || '');
 
 export const safeStorageSet = (key: string, value: string) => {
   try {

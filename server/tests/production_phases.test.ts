@@ -98,10 +98,14 @@ async function runProductionSuite() {
     }
 
     try {
-      const presigned = await StorageService.generatePresignedUploadUrl('aadhaar_front.jpg', 'image/jpeg', 'kyc');
+      await assert.rejects(
+        StorageService.generatePresignedUploadUrl('identity.jpg', 'image/jpeg', 'kyc'),
+        /Unsupported public upload folder/
+      );
+      const presigned = await StorageService.generatePresignedUploadUrl('crop.jpg', 'image/jpeg', 'produce');
       assert.ok(presigned.uploadUrl, 'Must return uploadUrl');
       assert.ok(presigned.fileUrl, 'Must return fileUrl');
-      assert.ok(presigned.key.startsWith('kyc/'), 'Key must be in kyc/ directory');
+      assert.ok(presigned.key.startsWith('produce/'), 'Key must be in produce/ directory');
       pass('2. StorageService pre-signed upload URL generation succeeds');
     } catch (e) {
       fail('2. Presigned URL generation', e);
@@ -284,7 +288,7 @@ async function runProductionSuite() {
   console.log('=============================================================\n');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

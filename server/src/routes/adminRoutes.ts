@@ -1,3 +1,4 @@
+import { StorageService } from '../services/storageService';
 import { Router } from 'express';
 import { AdminController } from '../controllers/adminController';
 import { authenticateUser } from '../middleware/auth';
@@ -35,6 +36,17 @@ const categorySchema = z.object({
 
 router.use(authenticateUser, requireAdmin);
 
+router.get('/kyc-document/:id', (req, res) => {
+  const row = Database.get<{kyc_document_url: string}>(
+    'SELECT kyc_document_url FROM farmer_profiles WHERE id = ?', [req.params.id]
+  );
+  const match = /^private-kyc:([a-f0-9-]{36}\.(?:jpg|png|gif|webp|pdf))$/.exec(row?.kyc_document_url || '');
+  if (!match) return res.sendStatus(404);
+  res.set('Cache-Control', 'private, no-store');
+  res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.sendFile(match[1], { root: StorageService.kycRoot, cacheControl: false });
+});
+
 router.get('/overview', AdminController.getKPIs);
 router.get('/users', AdminController.listUsers);
 router.post('/users', validateBody(createUserSchema), AdminController.createUser);
@@ -54,7 +66,7 @@ router.get('/audit-logs', AdminController.listAuditLogs);
 router.post('/devices/ban', AdminController.banDevice);
 router.get('/devices/banned', AdminController.listBannedDevices);
 router.post('/devices/unban/:id', AdminController.unbanDevice);
-router.post('/purge-test-accounts', AdminController.purgeTestAccounts);
+if (process.env.NODE_ENV === 'test') router.post('/purge-test-accounts', AdminController.purgeTestAccounts);
 
 // Real-Time Cloud Persistence & Sync Status
 router.get('/sync-status', async (req, res, next) => {

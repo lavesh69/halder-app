@@ -1,4 +1,5 @@
-﻿import { WebSocketServer, WebSocket, RawData } from 'ws';
+import { isAllowedOrigin } from '../config/origins';
+import { WebSocketServer, WebSocket, RawData } from 'ws';
 import http from 'http';
 import { CryptoUtil } from '../utils/crypto';
 import { Database } from '../db/database';
@@ -37,11 +38,15 @@ export class ChatSocketService {
   static init(server: http.Server): WebSocketServer {
     if (this.wss) return this.wss;
 
-    const wss = new WebSocketServer({ noServer: true });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
     this.wss = wss;
 
     server.on('upgrade', (request, socket, head) => {
       try {
+        if (request.headers.origin && !isAllowedOrigin(request.headers.origin)) {
+          socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+          return;
+        }
         const url = new URL(request.url || '', `http://${request.headers.host || 'localhost'}`);
         const pathname = url.pathname;
 
